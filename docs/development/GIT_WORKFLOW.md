@@ -20,15 +20,16 @@ below was run on 2026-12-23 and worked, unless it is marked as not verified.
 
 ## Branches
 
-- `main` always builds and its whole test suite passes.
-- Work on a branch when a change needs more than one commit, when it should be
-  reviewed as a whole, or when it might be abandoned. Name it
-  `feature/<topic>`. The Phase 1 example used `feature/settings-example`.
+- `main` always builds, its whole test suite passes, and it holds the current
+  state of Jarvis.
+- Every task gets its own branch, named with the version it will deliver, for
+  example `v1.0.1` (see `Versions` below). The work happens on it, is checked
+  on it and is reviewed on it.
 - A change that fits in one commit and has been reviewed may be committed on
   `main` directly.
-- Merge a branch with a merge commit, so that the whole feature can be undone
-  in one step:
-  `git merge --no-ff feature/<topic>`.
+- Merge a version branch with a merge commit that names the version, so that
+  the whole version can be undone in one step:
+  `git merge --no-ff v1.0.1`.
 
 ## Commits
 
@@ -60,33 +61,39 @@ intended to change.
 
 ## Versions
 
-Every published, working state of `main` is numbered:
+Versions are carried by branch names, one branch per task. Git tags are not
+used.
 
-- The phase gives the first number and each published, working state inside it
-  gives the second: a publish during Phase 1 is `v1.0`, `v1.1`, `v1.2` and so
-  on; Phase 2 starts at `v2.0`.
-- Phase 1 so far was preparation only. It has published nothing, so no version
-  number exists yet. While nothing is published, `backend/pyproject.toml` says
-  `0.1.0`, which marks work in development, not a published version.
-- A third number is added only for a correction inside one published step,
-  such as `v1.0.1`.
-- Each version is a Git tag on `main`, so any earlier version can be found
-  again with its number. The `version` field in `backend/pyproject.toml` says
-  the same number with three parts: `1.0.0` for `v1.0`.
+- The phase gives the first number, and a task branch is named
+  `v<phase>.<step>.<task>`: `v1.0.1`, `v1.0.2`, and so on. The second number
+  moves up only when the user calls a step complete, for example to `v1.1.1`,
+  and Phase 2 starts at `v2.0.1`.
+- Publishing a version means: re-run the checks, set `backend/pyproject.toml`
+  to that number, merge the version branch into `main` with a merge commit
+  that names it, and push `main` and the version branch. The Branches page on
+  GitHub then lists the version, and it stays listed after it is merged.
+- `backend/pyproject.toml` carries the latest published version: `1.0.0` was
+  `v1.0`. Before the first publication it said `0.1.0`, which marked work in
+  development rather than a published version.
 - Publishing always needs the user's yes, and the push is set to `ask` in the
   project configuration, so an agent cannot push without the user seeing it.
   The `/release` command runs the checks, proposes the next number, asks the
-  user, and only then tags and pushes: `git push origin main v1.1`.
+  user, and then merges and pushes.
+- The published save points stay reachable by their version branches. Git tags
+  are not created; the `v1.0` tag from before this rule was replaced by the
+  branch `v1.0`, which points at the same published save point.
 
 ## A normal change
 
-1. `git switch main`, then `git switch -c feature/<topic>`.
+1. Find the next number from the latest version branch, then create the
+   branch: `git switch main`, then `git switch -c v1.0.2`.
 2. Work test-first (`TDD_WORKFLOW.md`).
 3. Run the suite and get the Reviewer's approval.
-4. Commit on the branch.
-5. `git switch main`, then `git merge --no-ff feature/<topic>`.
-6. Run the suite again on `main`.
-7. Publish only when the user wants it, with `/release`.
+4. Commit on the version branch.
+5. Publish, when the user wants it, with `/release`: it re-runs the checks,
+   asks for the number and the user's yes, sets `backend/pyproject.toml` to
+   the version's number, merges the branch with a merge commit that names it,
+   and pushes `main` and the version branch.
 
 ## Rollback procedures
 

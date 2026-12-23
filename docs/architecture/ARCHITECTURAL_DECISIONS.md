@@ -147,6 +147,9 @@ development workforce only) and what it must not govern (Jarvis's own engines).
 - **How to reverse.** Remove the permission rule and the `/release` command, and
   return `version` in `backend/pyproject.toml` to `0.0.0`.
 
+**Amended by ADR-0011**: versions are carried by branch names, Git tags are
+not used, and the third number counts tasks rather than corrections.
+
 ## ADR-0009: Local and cloud AI are equal choices for Jarvis (amends ADR-0007)
 
 - **Context.** ADR-0007 chose cloud models for the development workforce.
@@ -204,6 +207,31 @@ development workforce only) and what it must not govern (Jarvis's own engines).
   and whether LiteLLM is used at all are decisions for later phases.
 - **How to reverse.** Fold the responsibilities together or give them to an
   outside tool; no code exists yet to change.
+
+## ADR-0011: Versions live in branch names; tags are not used (amends ADR-0008)
+
+- **Context.** The user could not find the version on GitHub's front page,
+  because Git tags sit apart from what a repository page shows, and asked that
+  versions be carried by branch names instead, one branch per task.
+- **Decision.** Every task gets its own version branch: the phase gives the
+  first number, a branch is named `v<phase>.<step>.<task>`, and the third
+  number counts the tasks, giving `v1.0.1`, `v1.0.2` and so on. The second
+  number moves up only when the user calls a step complete, for example to
+  `v1.1.1`, and Phase 2 starts at `v2.0.1`. Publishing a version means:
+  re-run the checks, set `backend/pyproject.toml` to that number, merge the
+  version branch into `main` with a merge commit that names it, and push
+  `main` together with the version branch, so GitHub's Branches page lists
+  it. No Git tags are created; the earlier `v1.0` tag was replaced by a
+  branch with the same name pointing at the same published save point.
+- **Consequences.** Versions are visible on GitHub's Branches page and stay
+  listed after they are merged. Branch names carry no topic, so the save
+  points' messages describe the work. A number is handed out when a branch is
+  created, and a branch that is abandoned without publishing leaves a gap,
+  which is accepted. `backend/pyproject.toml` carries the latest published
+  version; `0.1.0` still meant "in development" before any publication.
+- **How to reverse.** Return to tags as in ADR-0008, or to neither kind of
+  marker: delete the version branches and tag the published save points
+  instead.
 
 ## Decisions deliberately deferred
 
