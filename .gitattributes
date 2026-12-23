@@ -1,0 +1,15 @@
+# Store text with LF line endings everywhere so Python and Markdown files
+# behave identically on Windows and Unix.
+* text=auto eol=lf
+
+# Windows-only script formats need CRLF.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Binary files must never be converted.
+*.docx binary
+*.png binary
+*.jpg binary
+*.ico binary
+*.dll binary
+*.exe binary
