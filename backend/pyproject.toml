@@ -1,0 +1,15 @@
+[project]
+name = "jarvis-backend"
+version = "0.0.0"
+description = "Jarvis backend. Phase 1: development infrastructure only, no application features yet."
+requires-python = ">=3.14"
+dependencies = []
+
+# Development-only tools. pytest is the only dependency in Phase 1.
+[dependency-groups]
+dev = ["pytest>=9.1"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-ra --strict-markers --strict-config"
