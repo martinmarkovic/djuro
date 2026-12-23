@@ -1,0 +1,21 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  // Model assignments for the Jarvis workforce.
+  //
+  // This is the only place where agent models are set. Change a value here and
+  // the change applies to the matching agent; agent prompts under
+  // .opencode/agents/ contain no model names.
+  //
+  // Use IDs exactly as listed by `opencode models`.
+  // Rationale and alternatives: docs/development/MODEL_ASSIGNMENTS.md
+  "agents": {
+    "orchestrator": { "model": "ollama-cloud/glm-5.4" },
+    "planner": { "model": "ollama-cloud/glm-5.4" },
+    "developer": { "model": "ollama-cloud/glm-5.4" },
+    // The Tester is defined globally (~/.config/opencode/agents/tester.md).
+    // This entry only sets its model for this project; the rest of its
+    // definition, including its permissions, comes from the global file.
+    "tester": { "model": "ollama/gpt-oss:120b-cloud" },
+    "reviewer": { "model": "ollama/gpt-oss:120b-cloud" }
+  }
+}
