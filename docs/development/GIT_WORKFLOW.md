@@ -60,17 +60,19 @@ intended to change.
 
 ## Versions
 
-Every published state of `main` is numbered:
+Every published, working state of `main` is numbered:
 
-- The phase gives the first number and the published steps inside a phase give
-  the second: Phase 1 is `v1.0`, `v1.1`, `v1.2` and so on; Phase 2 starts at
-  `v2.0`.
+- The phase gives the first number and each published, working state inside it
+  gives the second: a publish during Phase 1 is `v1.0`, `v1.1`, `v1.2` and so
+  on; Phase 2 starts at `v2.0`.
+- Phase 1 so far was preparation only. It has published nothing, so no version
+  number exists yet. While nothing is published, `backend/pyproject.toml` says
+  `0.1.0`, which marks work in development, not a published version.
 - A third number is added only for a correction inside one published step,
-  such as `v1.0.1`, and stays `0` otherwise.
+  such as `v1.0.1`.
 - Each version is a Git tag on `main`, so any earlier version can be found
-  again with its number.
-- The `version` field in `backend/pyproject.toml` says the same number with
-  three parts: `1.0.0` for `v1.0`.
+  again with its number. The `version` field in `backend/pyproject.toml` says
+  the same number with three parts: `1.0.0` for `v1.0`.
 - Publishing always needs the user's yes, and the push is set to `ask` in the
   project configuration, so an agent cannot push without the user seeing it.
   The `/release` command runs the checks, proposes the next number, asks the
