@@ -117,10 +117,14 @@ points. Details, versions and rollback: `docs/development/GIT_WORKFLOW.md`.
 These are requirements on future work, not work for today. The details are in
 `docs/architecture/JARVIS_ARCHITECTURE_OVERVIEW.md`.
 
-- Models come from a provider-independent registry and are configured, never
-  hardcoded. Switching between local and cloud providers changes no logic.
+- AI engines of many kinds, for text, speech, vision and retrieval, come from
+  one provider-independent registry and are configured, never hardcoded.
+  Local and cloud engines are equal choices: the user can pick any model by
+  hand, at any time, for any task, and a hand-picked model always beats
+  automatic routing. Whatever handled a request is stated in the answer.
 - Local model use must respect available memory, load models one at a time and
-  queue requests. Never assume unlimited concurrent inference.
+  queue requests. Never assume unlimited concurrent inference, and never
+  assume that two graphics cards pool their memory.
 - Explicit user commands are handled by deterministic application code, not
   sent to a language model.
 - An action counts as successful only when the service that performs it
