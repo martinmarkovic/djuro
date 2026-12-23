@@ -6,7 +6,10 @@ below was run on 2026-12-23 and worked, unless it is marked as not verified.
 ## Setup
 
 - One repository at the project root, with its main branch named `main`.
-- There is no remote repository. Nothing leaves this machine.
+- The repository is also hosted on GitHub at
+  https://github.com/martinmarkovic/djuro, under the remote name `origin`. It
+  is public, so anyone can read it. The `main` branch there is kept identical to
+  the local one.
 - Git 2.32.0 is installed. The user name and email come from the existing global
   configuration, which this project does not change.
 - `.gitattributes` stores text files with LF line endings. This overrides the
@@ -35,8 +38,14 @@ below was run on 2026-12-23 and worked, unless it is marked as not verified.
 - Message format: `<type>(<scope>): <summary>` on the first line, a blank line,
   then the reason. Types: `feat`, `fix`, `docs`, `build`, `test`, `refactor`,
   `chore`.
-- Never push, force-push or rewrite history that others may have, unless the
-  user asks for it.
+- Push only after the whole test suite passes and the Reviewer approves:
+  `git push origin main`.
+- Never force-push or rewrite a save point that has been pushed, and never
+  push anywhere else, unless the user asks for it. Undo a pushed change with a
+  new commit instead.
+- Save points carry GitHub's anonymous email address. It is set for this
+  repository only, with `git config user.email`, so that no personal email
+  address is published. Keep that setting.
 
 Before committing:
 
@@ -69,6 +78,7 @@ for history that others may have.
 | All uncommitted edits to tracked files | `git restore .` | Same, for every tracked file. Untracked files stay |
 | Uncommitted edits, to set them aside | `git stash push -- <file>` then, later, `git stash pop` | The edits are stored and then reapplied |
 | One commit | `git revert <commit>` | A new commit reverses the change. History is kept |
+| A commit that has already been pushed | `git revert <commit>` | The same, and the only safe way. Rewriting a pushed save point breaks every copy that already has it |
 | A merged feature | `git revert -m 1 <merge commit>` | A new commit removes the whole feature |
 | A revert that was wrong | `git revert <revert commit>` | A new commit restores what the revert removed |
 | Later commits on a branch that nobody else has | `git reset --hard <commit>` | The branch returns to that commit. The later commits are discarded from the branch |

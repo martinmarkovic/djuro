@@ -130,9 +130,17 @@ The Python standard library needs no entry.
 - The structure of workers for background processing.
 - The client technology and how the desktop, web and mobile clients are built.
 - A coverage tool, a type checker and a linter.
-- A remote repository and a branching policy for more than one developer.
+- Rules for the GitHub repository (protection of `main`, required reviews) and
+  a branching policy for more than one developer.
 
 ### Notes for the deferred decisions
+
+- **Remote repository.** The user created the repository on GitHub during
+  Phase 1 and it is public. The `main` branch is pushed there. Before the first
+  upload, the save points were rewritten to carry GitHub's anonymous email
+  address instead of a personal one, and that address is set for this
+  repository only. The repository name (`djuro`) differs from the project name
+  (Jarvis); the folder was named first.
 
 - **Type checker.** An Orchestrator run in Phase 1 measured candidates on a
   copy of the backend; nothing was installed in the project. It reported that
