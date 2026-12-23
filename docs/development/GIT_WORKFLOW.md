@@ -58,6 +58,24 @@ git diff --staged
 The first command must print `0`. The other two must show only the files you
 intended to change.
 
+## Versions
+
+Every published state of `main` is numbered:
+
+- The phase gives the first number and the published steps inside a phase give
+  the second: Phase 1 is `v1.0`, `v1.1`, `v1.2` and so on; Phase 2 starts at
+  `v2.0`.
+- A third number is added only for a correction inside one published step,
+  such as `v1.0.1`, and stays `0` otherwise.
+- Each version is a Git tag on `main`, so any earlier version can be found
+  again with its number.
+- The `version` field in `backend/pyproject.toml` says the same number with
+  three parts: `1.0.0` for `v1.0`.
+- Publishing always needs the user's yes, and the push is set to `ask` in the
+  project configuration, so an agent cannot push without the user seeing it.
+  The `/release` command runs the checks, proposes the next number, asks the
+  user, and only then tags and pushes: `git push origin main v1.1`.
+
 ## A normal change
 
 1. `git switch main`, then `git switch -c feature/<topic>`.
@@ -66,6 +84,7 @@ intended to change.
 4. Commit on the branch.
 5. `git switch main`, then `git merge --no-ff feature/<topic>`.
 6. Run the suite again on `main`.
+7. Publish only when the user wants it, with `/release`.
 
 ## Rollback procedures
 

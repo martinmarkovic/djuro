@@ -121,6 +121,24 @@ The Python standard library needs no entry.
   candidate models were not measured.
 - **How to reverse.** Change a model in `.opencode/opencode.jsonc`.
 
+## ADR-0008: Numbered versions, published only with the user's yes
+
+- **Context.** The project runs in phases, and the user wants each published
+  state of `main` to carry a number, and to agree before anything is pushed.
+- **Decision.** The phase gives the first number and the published steps inside
+  it give the second; Phase 1 is `v1.0`, `v1.1` and so on, and Phase 2 starts
+  at `v2.0`. A third number is reserved for a correction. Each version is a
+  Git tag on `main` and `backend/pyproject.toml` carries the same number.
+  Pushing is set to `ask` in the project configuration, so no agent pushes
+  without a decision from the user. The `/release` command bundles checking,
+  tagging and pushing behind the user's confirmation.
+- **Consequences.** Nothing is published by accident. Any published state can be
+  found again by its number, in Git and on GitHub. Unpublished work stays on
+  this machine until the user says yes. Pushes in a session that cannot ask
+  (for example a scripted run) are refused, and that session reports it.
+- **How to reverse.** Remove the permission rule and the `/release` command, and
+  return `version` in `backend/pyproject.toml` to `0.0.0`.
+
 ## Decisions deliberately deferred
 
 - Versions and roles of FastAPI, Pydantic, uvicorn and the database layer.

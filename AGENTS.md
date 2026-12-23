@@ -105,9 +105,12 @@ Find the cause before changing anything, and say which of these it is:
 ## Commits
 
 Commit only after the full test suite passes and the Reviewer approves. Make
-one commit per logical change and describe what and why. Never push and never
-force-push unless the user asks. Workflow and rollback:
-`docs/development/GIT_WORKFLOW.md`.
+one commit per logical change and describe what and why.
+
+Publishing is separate from committing. Never push unless the user agreed, and
+never force-push. Before a push, propose the next version number and wait for
+the user's yes: a push publishes a numbered version together with the new save
+points. Details, versions and rollback: `docs/development/GIT_WORKFLOW.md`.
 
 ## Architectural requirements for later phases
 
