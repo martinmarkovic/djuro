@@ -3,6 +3,11 @@
 Which model each workforce agent uses, why, and how to change it. Assignments
 are configuration, not code: every value lives in `.opencode/opencode.jsonc`.
 
+These assignments govern the development workforce only. Jarvis itself follows
+ADR-0009 and ADR-0010 in `docs/architecture/`: it will support local and cloud
+AI engines as equal choices, behind its own engine registry and router, with
+preferences that belong to the user. Nothing here constrains Jarvis's engines.
+
 ## Criteria
 
 An assignment considers coding ability, reasoning ability, context capacity,
@@ -88,10 +93,13 @@ installed local model is suitable for an agent today:
   work that needs reliable tool calls and careful reasoning.
 - The catalog lists no tool support for the 4B model, so agents cannot use it.
 
-The hardware can run larger models: an RTX 5060 Ti with 16 GB and an RTX 3060
-with 12 GB of graphics memory, and 32 GB of system memory. As an estimate that
-has not been measured, a 4-bit model file of up to about 14 GB should fit on the
-first card and about 10 GB on the second, before accounting for context.
+The machine this is being built on has an RTX 5060 Ti with 16 GB and an RTX
+3060 with 12 GB of graphics memory, and 32 GB of system memory, with a planned
+upgrade to 128 GB. The two cards are two separate machines from the engine's
+point of view, not one combined pool of 28 GB: where a model runs, and whether
+several run at once, depends on the engine, the cards, the model's
+architecture and how memory is allocated. These are today's facts for this
+development machine, not a requirement on Jarvis deployments.
 
 To use a local model, install it, check that the catalog shows tool support,
 run the role's task with it, and record the result here before making it the

@@ -121,6 +121,9 @@ The Python standard library needs no entry.
   candidate models were not measured.
 - **How to reverse.** Change a model in `.opencode/opencode.jsonc`.
 
+**Amended by ADR-0009**, which states what this decision governs (the
+development workforce only) and what it must not govern (Jarvis's own engines).
+
 ## ADR-0008: Numbered versions, published only with the user's yes
 
 - **Context.** The project runs in phases, and the user wants each published
@@ -144,10 +147,69 @@ The Python standard library needs no entry.
 - **How to reverse.** Remove the permission rule and the `/release` command, and
   return `version` in `backend/pyproject.toml` to `0.0.0`.
 
+## ADR-0009: Local and cloud AI are equal choices for Jarvis (amends ADR-0007)
+
+- **Context.** ADR-0007 chose cloud models for the development workforce.
+  Read without that context, it could look like a permanent assumption about
+  Jarvis itself.
+- **Decision.** For Jarvis as an application: the user can select any available
+  local or cloud engine by hand, change models at any time, assign different
+  models to different tasks, and optionally turn on automatic routing with
+  preferences they configure themselves. Local and cloud providers are
+  interchangeable wherever their capabilities permit. Features that only one
+  provider has stay reachable through that provider's adapter. Nothing in
+  Jarvis may depend on a particular cloud provider, and nothing may depend on
+  a particular local inference engine. How this works, and who decides what,
+  is recorded in ADR-0010.
+- **Consequences.** Jarvis needs its own engine registry, router and adapters,
+  the user's preferences in Jarvis's own database with defaults from its
+  configuration, and health and availability reporting for every engine.
+  A model picked by hand always wins over automatic routing, and every answer
+  names the engine that handled it. The development workforce keeps the model
+  assignments from ADR-0007; those choices are tooling for development and say
+  nothing about Jarvis's engines. They were not changed by this decision.
+- **How to reverse.** Restore the cloud-first reading for Jarvis, which this
+  decision supersedes. No application code exists yet, so nothing has to be
+  rewritten.
+
+## ADR-0010: The Engine Registry, the Jarvis Router, and the provider adapters
+
+- **Context.** Jarvis will use AI engines of several kinds, not only text
+  models, from several providers, local and cloud.
+- **Decision.** Three responsibilities stay separate:
+  - **The Engine Registry** knows which engines are available and what each one
+    is: a unique identity, the provider, the engine type (LLM,
+    speech-to-text, text-to-speech, OCR, embeddings, reranking, image, video
+    and audio processing, or another kind as needed), the model identifier,
+    capabilities, configuration, availability and health status, and resource
+    requirements where relevant. Engines are independently replaceable, and
+    adding a provider does not rewrite the application core.
+  - **The Jarvis Router** picks an engine for each request. It may weigh: the
+    user's preferences, the task type, the capabilities a task needs, the
+    quality the task needs, a local or a cloud preference, the memory
+    available, the engines' loading state, availability, latency, cost and
+    privacy needs, and any explicit selection by the user, which wins.
+  - **The Provider Adapters** connect Jarvis to real engines and services:
+    Ollama, LM Studio, OpenAI-compatible APIs, other cloud providers,
+    Whisper-compatible speech-to-text, dedicated text-to-speech and OCR
+    engines. LiteLLM may be evaluated as one optional adapter or gateway. It
+    owns none of Jarvis's preferences, application logic or routing.
+- **Consequences.** The three parts touch only through explicit API contracts
+  and can be tested separately. Automatic routing, when it is switched on, is
+  transparent: an answer states which engine handled it. The user's
+  preferences live in the application database; the configuration supplies
+  sensible defaults. No hard-wired local-first or cloud-first preference
+  exists.
+- **Deferred.** Which engines to build first, which adapters to start with,
+  and whether LiteLLM is used at all are decisions for later phases.
+- **How to reverse.** Fold the responsibilities together or give them to an
+  outside tool; no code exists yet to change.
+
 ## Decisions deliberately deferred
 
 - Versions and roles of FastAPI, Pydantic, uvicorn and the database layer.
-- The model gateway and the design of the model registry.
+- Which engines to build first, the first provider adapters, and whether
+  LiteLLM is used as an adapter.
 - The vector store and document processing.
 - Speech-to-text and text-to-speech engines.
 - The structure of workers for background processing.

@@ -15,16 +15,34 @@ produced development infrastructure only.
 | API contracts | Pydantic |
 | First database | SQLite |
 | Later database | PostgreSQL |
-| Local AI | Ollama |
-| Model access | A provider abstraction, possibly LiteLLM |
+| AI engines | One registry covering text, speech, vision and retrieval engines |
+| Local AI engines | Ollama today, reached through an adapter; local is never mandatory |
+| Cloud AI engines | Cloud providers of the user's choice, reached through adapters; cloud is never mandatory |
 | Knowledge | Qdrant with document processing |
-| Voice | Local speech-to-text and text-to-speech |
 | Background work | Python workers |
 | Later clients | Web and mobile |
 
 The backend is the core of Jarvis. It runs whether or not a desktop window is
 open, and every client, desktop, web or mobile, uses the same API. No core
 logic may depend on Tauri, on a browser API or on one client.
+
+## Working principles
+
+These hold for every part of Jarvis:
+
+- Modular architecture, with clear service boundaries.
+- Loose coupling and no circular dependencies.
+- Provider independence: no hidden provider-specific assumptions, and provider
+  features exposed only through adapters.
+- Replaceable engines: any engine can be exchanged without rewriting the
+  application core.
+- Centralized orchestration in the backend; no monolithic application logic,
+  and no unnecessary microservices.
+- Explicit API contracts between components.
+- Independent testing of each component.
+
+Together these mean one coherent Jarvis application built of independent,
+extensible modules.
 
 ## Qualities required of every part
 
@@ -39,16 +57,45 @@ logic may depend on Tauri, on a browser API or on one client.
 
 These are requirements on future work. Phase 1 did not implement them.
 
-### A. Model registry
+### A. The AI Engine Registry, the router and the adapters
 
-Models come from a registry that does not depend on any one provider. Models
-are configured, never hardcoded in application logic. The registry must
-eventually support several local models, several cloud providers, model
-profiles and capabilities, manual selection, automatic routing, a check that a
-model is available, and a reliable answer to which model is active.
+Jarvis uses AI engines of several kinds, not only text models. The registry
+concept covers, at minimum: LLM, speech-to-text, text-to-speech, OCR,
+embeddings, reranking, and image, video and audio processing.
 
-It rules out code that names a model or a provider as a constant, and any
-guess about which model answered a request.
+Three responsibilities are kept apart:
+
+1. **The Engine Registry** knows which engines are available and what each one
+   is. For an engine it holds: a unique identity, its provider, its engine
+   type, the model identifier, its capabilities, its configuration, its
+   availability and health status, and its resource requirements where
+   relevant.
+2. **The Jarvis Router** chooses an engine for a request. It may weigh the
+   user's preferences, the task type, the required capabilities, the quality
+   the task needs, a local or a cloud preference, the memory available, the
+   engines' loading state, availability, latency and cost, and privacy needs.
+   Whatever the user selected by hand wins over any automatic choice, and the
+   user can turn automatic routing off.
+3. **The Provider Adapters** connect Jarvis to actual engines and services:
+   Ollama, LM Studio, OpenAI-compatible APIs, other cloud providers,
+   Whisper-compatible speech-to-text, dedicated text-to-speech and OCR engines.
+   LiteLLM may be evaluated as one optional adapter or gateway. It is never the
+   owner of Jarvis's preferences, logic or routing.
+
+Local and cloud engines are equal choices. The user selects and changes models
+at any time, assigns different models to different tasks, and configures their
+own routing preferences. Nothing may force Jarvis onto a cloud provider, and
+nothing may force it onto one local engine.
+
+The engine registry is not tied to any one provider. Engines are configured,
+never hardcoded in application logic. Every response says which engine handled
+it, so a guess is impossible. The user's preferences, defaults and fallback
+rules are Jarvis's own data, held in its application database; the
+configuration supplies only sensible defaults.
+
+It rules out code that names a model or a provider as a constant, a router that
+cannot be overridden by the user, an adapter that owns preferences or routing,
+and any guess about which engine answered a request.
 
 ### B. Resource management
 
@@ -57,8 +104,12 @@ graphics card and in system RAM is limited, so models must be loaded and
 unloaded, context size must be budgeted, and concurrent requests must be
 queued by priority. Unlimited concurrent inference must never be assumed.
 
-It rules out starting a second model load without checking memory, and
-running requests in parallel by default.
+Two graphics cards are not one combined pool of memory. Where a model runs,
+and whether several run at once, depends on the inference engine, the cards,
+the model's architecture and how memory is allocated.
+
+It rules out starting a second model load without checking memory, running
+requests in parallel by default, and assuming that two cards pool their memory.
 
 ### C. Command routing
 
@@ -109,6 +160,23 @@ not complete because its interface renders or its configuration exists.
 It rules out calling a subsystem done before it has been exercised and
 observed to work.
 
+## The machine it is being built on
+
+This is the current development environment. A machine Jarvis is deployed on
+later can differ; this is not a requirement of the architecture.
+
+| Component | State |
+| --- | --- |
+| Graphics card 1 | NVIDIA RTX 5060 Ti with 16 GB of graphics memory |
+| Graphics card 2 | NVIDIA RTX 3060 with 12 GB of graphics memory |
+| System memory | 32 GB now; a planned upgrade to 128 GB |
+| Operating system | Windows 10 Pro build 19043 |
+
+The two graphics cards are two separate machines from the engine's point of
+view. They are not one combined pool of 28 GB. Where a model runs, and whether
+several run at the same time, depends on the engine, the cards, the model's
+architecture and how memory is allocated.
+
 ## What Phase 1 provides toward this
 
 | Requirement from Phase 1 | Where it lives |
@@ -121,8 +189,9 @@ observed to work.
 
 ## What is not decided yet
 
-The versions and exact roles of FastAPI, Pydantic, SQLite access, the model
-gateway, the vector store and the voice components, the internal module
-structure of the backend, and how clients will be built are decisions for
-later phases. Each must be recorded in `ARCHITECTURAL_DECISIONS.md` when it is
-made.
+The exact roles and versions of FastAPI, Pydantic, SQLite access and the vector
+store, which AI engines to build first and which engines and providers to
+connect through which adapters at the start, whether LiteLLM serves as an
+adapter, the internal module structure of the backend, and how clients will be
+built are decisions for later phases. Each must be recorded in
+`ARCHITECTURAL_DECISIONS.md` when it is made.
