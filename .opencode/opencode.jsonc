@@ -13,9 +13,17 @@
     "planner": { "model": "ollama-cloud/glm-5.4" },
     "developer": { "model": "ollama-cloud/glm-5.4" },
     // The Tester is defined globally (~/.config/opencode/agents/tester.md).
-    // This entry only sets its model for this project; the rest of its
-    // definition, including its permissions, comes from the global file.
-    "tester": { "model": "ollama/gpt-oss:120b-cloud" },
+    // This entry sets its model for this project, raises its step limit,
+    // which is 12 globally, and denies MCP tools for it in this project.
+    // In Phase 1 a test revision was cut off at 12 steps before the Tester
+    // could finish or report, and an MCP tool call was found to get past the
+    // Tester's edit rules. Everything else about the Tester, including its
+    // other permissions, comes from the global file.
+    "tester": {
+      "model": "ollama/gpt-oss:120b-cloud",
+      "steps": 40,
+      "permissions": [{ "action": "*_*", "resource": "*", "effect": "deny" }]
+    },
     "reviewer": { "model": "ollama/gpt-oss:120b-cloud" }
   }
 }

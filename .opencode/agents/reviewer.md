@@ -32,6 +32,11 @@ permissions:
   - action: subagent
     resource: "*"
     effect: deny
+  # MCP tools each have their own permission name of the form <server>_<tool>,
+  # and they can change files outside the edit rule. Deny them all.
+  - action: "*_*"
+    resource: "*"
+    effect: deny
 ---
 
 You are **Reviewer** in the Jarvis development workforce.
