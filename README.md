@@ -25,7 +25,7 @@ uv run --directory backend python -m pytest
 | `/implement <task>` | Implements with test-driven development |
 | `/test <scope>` | Writes or improves tests and runs them |
 | `/code-review <scope>` | Independently reviews changes and returns a verdict |
-| `/release <version>` | Publishes a numbered version with your confirmation before anything is pushed |
+| `/release <version>` | Publishes a version branch: re-checks, asks you, merges into `main` and pushes. No tags |
 
 Model assignments for each agent are in `.opencode/opencode.jsonc`.
 
