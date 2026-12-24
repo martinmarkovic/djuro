@@ -21,6 +21,10 @@ def test_startup_and_request_logging(tmp_path: Path, caplog: pytest.LogCaptureFi
     """
     settings_path = tmp_path / "settings.toml"
     settings_path.write_text(settings_toml, encoding="utf-8")
+    # Write minimal engines.toml required by create_app
+    (tmp_path / "engines.toml").write_text(
+        """[[engine]]\nid = \"fake-local\"\nprovider = \"fake\"\nengine_type = \"llm\"\nlocation = \"local\"\nadapter = \"openai_compatible\"\nmodel = \"fake-model\"\nbase_url = \"http://127.0.0.1:9/v1\"\n"""
+    )
 
     # Capture logs at INFO level (the configured level)
     with caplog.at_level(logging.INFO):
@@ -49,6 +53,10 @@ def test_request_logging_500_on_handler_error(tmp_path: Path, caplog: pytest.Log
     """
     settings_path = tmp_path / "settings.toml"
     settings_path.write_text(settings_toml, encoding="utf-8")
+    # Write minimal engines.toml required by create_app
+    (tmp_path / "engines.toml").write_text(
+        """[[engine]]\nid = \"fake-local\"\nprovider = \"fake\"\nengine_type = \"llm\"\nlocation = \"local\"\nadapter = \"openai_compatible\"\nmodel = \"fake-model\"\nbase_url = \"http://127.0.0.1:9/v1\"\n"""
+    )
     with caplog.at_level(logging.INFO):
         app = create_app(settings_path)
         @app.get("/error")

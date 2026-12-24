@@ -75,8 +75,12 @@ Ollama Cloud (https://ollama.com/v1, `gpt-oss:120b`) has an API key, placed in
   `dictConfig`. No logging library.
 - **Validated TOML for configuration, `.env` for secrets, no
   `pydantic-settings`.** An engine names the variable that holds its key, so
-  the lookup must work for names that appear only in configuration.
-  `python-dotenv` reads the named values.
+  the lookup must work for names that appear only in configuration. `.env`
+  files are parsed by a small strict reader in `secrets.py`
+  (`load_env_file`): whitespace is trimmed, one matching layer of quotes is
+  stripped, comments and blank lines are ignored, and a malformed line stops
+  the startup naming the file and the line. `python-dotenv` was removed after
+  this parser replaced it (2026-12-24).
 - **`settings.py` stays where it is and becomes the real settings module.** It
   keeps strict validation; `Settings` gains `cors_origins`, `engines_file` and
   `env_file`; `app_name` is the service name; `log_level` drives logging. The
@@ -100,7 +104,7 @@ package at run time.
 | `fastapi` | HTTP API and request validation. |
 | `uvicorn` | Runs the application headless. |
 | `httpx2>=2.18` | HTTP client for the adapter and for the API test client. |
-| `python-dotenv>=1.2.2` | Reads `backend/.env`. The bound includes a 2026 fix; 1.2.4 resolved. |
+| ~~`python-dotenv>=1.2.2`~~ | Removed on 2026-12-24: the strict `.env` parser in `backend/src/jarvis/secrets.py` replaced it (see ADR-0013). |
 
 Pydantic arrives with FastAPI. `pydantic-settings` is not added.
 
@@ -241,8 +245,12 @@ and a network failure.
 
 **Modules:** `secrets.py`, `engines/definitions.py`, `engines/types.py`,
 `engines/openai_compatible.py`, `engines/registry.py`, `api/*`,
-`backend/engines.toml`, `backend/.env.example`, `desktop/src/api.js`,
-`desktop/src/app.js`.
+`backend/engines.toml`, `backend/.env.example`, `desktop/src/app.js`.
+
+**M3 note (2026-12-24):** secrets are no longer read with python-dotenv; the
+strict `.env` parser in `backend/src/jarvis/secrets.py` replaced it (see
+ADR-0013's dated note). The lifespan shutdown closes every engine's HTTP
+client, and a failing close is logged without stopping the others.
 
 **Acceptance**
 

@@ -18,7 +18,6 @@ Every significant dependency is listed here with its reason, as required by
 | `fastapi` | runtime | The backend's HTTP framework and request validation. It is the architecture the project was chartered with. | ADR-0012 |
 | `uvicorn` | runtime | Runs the FastAPI application headless. | ADR-0012 |
 | `httpx2` | runtime | The only HTTP client: the provider adapter calls providers with it, and Starlette's TestClient resolves to it. | ADR-0012 |
-| `python-dotenv` | runtime | Reads secrets from `backend/.env` by names that engine definitions carry as data. | ADR-0013 |
 
 The Python standard library needs no entry.
 
@@ -272,6 +271,15 @@ not used, and the third number counts tasks rather than corrections.
   and `backend/.env.example` carries placeholder names only.
 - **How to reverse.** Move the lookup back into code fields; the files would
   stay.
+
+**Amended on 2026-12-24.** Secrets are now read by a small strict parser in
+`backend/src/jarvis/secrets.py`, and `python-dotenv` was removed from the
+dependencies. The parser reads `KEY=VALUE` lines: whitespace around a key and
+a value is trimmed, one matching layer of single or double quotes around a
+value is stripped, and a line that is not a binding stops the startup with an
+error that names the file and the line number, never the line itself. The
+"Decision" sentence that names `python-dotenv` is superseded by this note;
+the rest of the decision stands.
 
 ## ADR-0014: The first engines, the first adapter, and the routing rule
 

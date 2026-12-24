@@ -1,0 +1,21 @@
+# The AI engines of this Jarvis backend. Each engine is one [[engine]] table;
+# a key is never written here, only the name of the variable that holds it.
+
+[[engine]]
+id = "ollama-local"
+provider = "ollama"
+engine_type = "llm"
+location = "local"
+adapter = "openai_compatible"
+model = "llama3.2:3b-instruct-q4_0"
+base_url = "http://127.0.0.1:11434/v1"
+
+[[engine]]
+id = "ollama-cloud"
+provider = "ollama-cloud"
+engine_type = "llm"
+location = "cloud"
+adapter = "openai_compatible"
+model = "gpt-oss:120b"
+base_url = "https://ollama.com/v1"
+secret_name = "OLLAMA_CLOUD_API_KEY"
