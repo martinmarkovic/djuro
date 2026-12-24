@@ -1,0 +1,13 @@
+# Process settings for the Jarvis backend. Relative file names are read from
+# the working directory, which is backend/ with the documented start command.
+
+app_name = "jarvis"
+log_level = "info"
+
+# The origins of the desktop application: a built application on Windows, a
+# built application on macOS and Linux, and the development server.
+cors_origins = [
+    "http://tauri.localhost",
+    "tauri://localhost",
+    "http://localhost:1430",
+]

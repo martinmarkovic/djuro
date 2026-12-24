@@ -1,11 +1,11 @@
-"""Example settings module.
+"""Process settings for the Jarvis backend.
 
-This module is an example of the test setup, covered by unit tests and by
-integration tests. It is not a Jarvis application feature.
-
-Settings are read from a mapping with two optional keys. ``app_name``
-defaults to ``"jarvis"`` and is stored exactly as written. ``log_level``
-defaults to ``"INFO"`` and is stored in uppercase. Any fault, from an unknown
+Settings are read from a mapping with five optional keys. ``app_name``
+defaults to ``"jarvis"`` and is stored exactly as written; it is the name of
+the service. ``log_level`` defaults to ``"INFO"`` and is stored in uppercase.
+``cors_origins`` defaults to the three origins of the desktop application and
+is stored as given. ``engines_file`` defaults to ``"engines.toml"`` and
+``env_file`` to ``".env"``, both stored as given. Any fault, from an unknown
 key to an unreadable file, raises :class:`SettingsError`.
 """
 
@@ -17,7 +17,14 @@ from typing import NoReturn
 
 _DEFAULT_APP_NAME = "jarvis"
 _DEFAULT_LOG_LEVEL = "INFO"
-_KNOWN_KEYS = ("app_name", "log_level")
+_DEFAULT_CORS_ORIGINS = (
+    "http://tauri.localhost",
+    "tauri://localhost",
+    "http://localhost:1430",
+)
+_DEFAULT_ENGINES_FILE = "engines.toml"
+_DEFAULT_ENV_FILE = ".env"
+_KNOWN_KEYS = ("app_name", "log_level", "cors_origins", "engines_file", "env_file")
 _LOG_LEVELS = ("DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL")
 
 
@@ -29,27 +36,41 @@ class SettingsError(Exception):
 class Settings:
     """Validated settings.
 
-    ``app_name`` is a string with a non-whitespace character and ``log_level``
-    is one of the names accepted by :func:`settings_from_mapping`. Create
-    instances through that function or :func:`load_settings`, which validate
-    the values.
+    ``app_name``, ``engines_file`` and ``env_file`` are strings with a
+    non-whitespace character, ``log_level`` is one of the names accepted by
+    :func:`settings_from_mapping`, and ``cors_origins`` is a list of such
+    strings. Create instances through that function or :func:`load_settings`,
+    which validate the values.
     """
 
     app_name: str
     log_level: str
+    cors_origins: list[str]
+    engines_file: str
+    env_file: str
 
 
 def settings_from_mapping(values: Mapping[str, object]) -> Settings:
     """Build settings from a mapping, filling in defaults for absent keys.
 
     Raise :class:`SettingsError` for the first fault found, checked in this
-    order: an unknown key, an invalid ``app_name``, an invalid ``log_level``.
-    The function reads no file.
+    order: an unknown key, an invalid ``app_name``, an invalid ``log_level``,
+    an invalid ``cors_origins``, an invalid ``engines_file``, an invalid
+    ``env_file``. The function reads no file.
     """
     _reject_unknown_keys(values)
+    # One value is checked at a time, so the first fault is the one reported.
+    app_name = _non_empty_string_from(values, "app_name", _DEFAULT_APP_NAME)
+    log_level = _log_level_from(values)
+    cors_origins = _cors_origins_from(values)
+    engines_file = _non_empty_string_from(values, "engines_file", _DEFAULT_ENGINES_FILE)
+    env_file = _non_empty_string_from(values, "env_file", _DEFAULT_ENV_FILE)
     return Settings(
-        app_name=_app_name_from(values),
-        log_level=_log_level_from(values),
+        app_name=app_name,
+        log_level=log_level,
+        cors_origins=cors_origins,
+        engines_file=engines_file,
+        env_file=env_file,
     )
 
 
@@ -71,14 +92,14 @@ def _reject_unknown_keys(values: Mapping[str, object]) -> None:
             )
 
 
-def _app_name_from(values: Mapping[str, object]) -> str:
-    """Return ``app_name`` as written, or its default when the key is absent."""
-    if "app_name" not in values:
-        return _DEFAULT_APP_NAME
-    value = values["app_name"]
+def _non_empty_string_from(values: Mapping[str, object], key: str, default: str) -> str:
+    """Return ``key`` as written, or ``default`` when the key is absent."""
+    if key not in values:
+        return default
+    value = values[key]
     if not isinstance(value, str) or not value.strip():
         raise SettingsError(
-            "Settings key 'app_name' must be a string with at least one "
+            f"Settings key {key!r} must be a string with at least one "
             f"non-whitespace character; got {value!r}"
         )
     return value
@@ -97,6 +118,27 @@ def _log_level_from(values: Mapping[str, object]) -> str:
         f"Settings key 'log_level' must be one of {', '.join(_LOG_LEVELS)} "
         f"(case-insensitive); got {value!r}"
     )
+
+
+def _cors_origins_from(values: Mapping[str, object]) -> list[str]:
+    """Return ``cors_origins`` as written in a new list, or its default when absent."""
+    if "cors_origins" not in values:
+        return list(_DEFAULT_CORS_ORIGINS)
+    value = values["cors_origins"]
+    if not isinstance(value, list):
+        raise SettingsError(
+            f"Settings key 'cors_origins' must be a list of strings; got {value!r}"
+        )
+    origins: list[str] = []
+    for index, origin in enumerate(value):
+        if not isinstance(origin, str) or not origin.strip():
+            raise SettingsError(
+                "Settings key 'cors_origins' must contain only strings, each "
+                f"with at least one non-whitespace character; got {origin!r} "
+                f"at index {index}"
+            )
+        origins.append(origin)
+    return origins
 
 
 def _parse_toml_file(path: Path) -> Mapping[str, object]:
