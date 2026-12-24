@@ -1,9 +1,14 @@
 [project]
 name = "jarvis-backend"
 version = "1.0.1"
-description = "Jarvis backend. Phase 1: development infrastructure only, no application features yet."
+description = "Jarvis backend: the FastAPI application and AI engine services behind the desktop and later clients."
 requires-python = ">=3.14"
-dependencies = []
+dependencies = [
+    "fastapi>=0.168.4",
+    "httpx2>=2.18.2",
+    "python-dotenv>=1.2.2",
+    "uvicorn>=0.58.0",
+]
 
 # Development-only tools. pytest is the only dependency in Phase 1.
 [dependency-groups]
