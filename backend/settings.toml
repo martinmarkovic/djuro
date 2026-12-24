@@ -5,9 +5,12 @@ app_name = "jarvis"
 log_level = "info"
 
 # The origins of the desktop application: a built application on Windows, a
-# built application on macOS and Linux, and the development server.
+# built application on macOS and Linux, and the development server. The Tauri
+# CLI serves the development page from 127.0.0.1:1430, so the server is allowed
+# under that address and under localhost.
 cors_origins = [
     "http://tauri.localhost",
     "tauri://localhost",
     "http://localhost:1430",
+    "http://127.0.0.1:1430",
 ]
