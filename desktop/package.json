@@ -1,0 +1,14 @@
+{
+  "name": "jarvis-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Development tooling for the Jarvis desktop shell (Tauri 2 CLI and the Node test runner). No package here runs inside the application.",
+  "scripts": {
+    "test": "node --test \"tests/**/*.test.mjs\"",
+    "tauri": "tauri"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1"
+  }
+}

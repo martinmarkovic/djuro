@@ -1,0 +1,321 @@
+/*
+ * Jarvis desktop shell: the dark theme and the layout of the static page.
+ * No style is loaded from the network, and no script sets styles by hand.
+ */
+
+:root {
+  color-scheme: dark;
+  --color-bg: #0f111a;
+  --color-surface: #161927;
+  --color-border: #262b3d;
+  --color-text: #e6e8f0;
+  --color-text-muted: #8b91a7;
+  --color-ok: #3dd68c;
+  --color-warn: #f0b429;
+  --color-error: #ff6b6b;
+  --color-accent: #3f74e0;
+  --color-accent-soft: #1c2a4b;
+  --font-ui: system-ui, "Segoe UI", sans-serif;
+  --font-code: ui-monospace, "Cascadia Code", Consolas, monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: 15px/1.5 var(--font-ui);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Header */
+
+.app-header {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.app-header__title {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.app-header__subtitle {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 14px;
+}
+
+/* Backend connection status */
+
+.connection {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 24px;
+  padding: 10px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+}
+
+.connection__state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.connection__dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--color-warn);
+}
+
+.connection[data-state='connected'] .connection__dot {
+  background: var(--color-ok);
+}
+
+.connection[data-state='not-connected'] .connection__dot {
+  background: var(--color-error);
+}
+
+.connection__text {
+  font-weight: 600;
+}
+
+.connection__help {
+  flex: 1 1 320px;
+  min-width: 0;
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 13px;
+}
+
+.connection__help code {
+  color: var(--color-text);
+  font-family: var(--font-code);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+/* Workspace: the engine list on the left, the conversation above the input.
+   The engine column is wide enough for the full name of an engine in the
+   selector. */
+
+.workspace {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 340px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 16px;
+}
+
+.panel {
+  min-height: 0;
+  padding: 12px 14px;
+  overflow: auto;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+}
+
+.panel--engines {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+}
+
+.panel--conversation {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.panel--composer {
+  grid-column: 2;
+  grid-row: 2;
+}
+
+.panel__caption {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* Engine panel: the selector above the list of the engines */
+
+.engine-selector {
+  width: 100%;
+  margin-top: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.engine-list {
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+  list-style: none;
+}
+
+.engine-list__item {
+  display: grid;
+  gap: 2px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.engine-list__id {
+  font-weight: 600;
+}
+
+.engine-list__state {
+  color: var(--color-ok);
+}
+
+.engine-list__detail {
+  font-size: 12px;
+}
+
+/* An engine that is not available is dimmed, and its state stays readable */
+
+.engine-list__item:not([data-state='available']) {
+  color: var(--color-text-muted);
+}
+
+.engine-list__item:not([data-state='available']) .engine-list__state {
+  color: var(--color-warn);
+}
+
+.engine-panel__error {
+  margin: 8px 0 0;
+  color: var(--color-error);
+  font-size: 13px;
+}
+
+/* Conversation: one turn per message, the oldest at the top. A message of the
+   user and an answer differ in their place and their colour. */
+
+.turn-list {
+  margin: 12px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  list-style: none;
+}
+
+.turn {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  max-width: 85%;
+  padding: 8px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-bg);
+  overflow-wrap: anywhere;
+}
+
+.turn--user {
+  align-self: flex-end;
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+}
+
+.turn--assistant {
+  align-self: flex-start;
+}
+
+.turn__role {
+  color: var(--color-text-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.turn__content {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.turn__engine {
+  margin: 2px 0 0;
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+
+.conversation__status,
+.conversation__error {
+  margin: 10px 0 0;
+  font-size: 13px;
+}
+
+.conversation__status {
+  color: var(--color-text-muted);
+}
+
+.conversation__error {
+  color: var(--color-error);
+}
+
+/* Composer: the input of the message and the Send button */
+
+.composer {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.composer__input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+  resize: none;
+}
+
+.composer__send {
+  flex: none;
+  padding: 8px 20px;
+  border: 1px solid var(--color-accent);
+  border-radius: 6px;
+  background: var(--color-accent);
+  color: #ffffff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.composer__input:disabled,
+.composer__send:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}

@@ -18,6 +18,10 @@ dist/
 *.sqlite3
 models/
 
+# Desktop development tool and Rust build output
+node_modules/
+src-tauri/target/
+
 # Editors and operating systems
 .vscode/
 .idea/

@@ -15,6 +15,9 @@ Every significant dependency is listed here with its reason, as required by
 | Dependency | Kind | Reason | Decision |
 | --- | --- | --- | --- |
 | `pytest` | development | Runs the test suite. Established, maintained, and sufficient for unit and integration tests. | ADR-0003 |
+| `fastapi` | runtime | The backend's HTTP framework and request validation. It is the architecture the project was chartered with. | ADR-0012 |
+| `uvicorn` | runtime | Runs the FastAPI application headless. | ADR-0012 |
+| `httpx2` | runtime | The only HTTP client: the provider adapter calls providers with it, and Starlette's TestClient resolves to it. | ADR-0012 |
 
 The Python standard library needs no entry.
 
@@ -233,11 +236,104 @@ not used, and the third number counts tasks rather than corrections.
   marker: delete the version branches and tag the published save points
   instead.
 
+## ADR-0012: FastAPI, uvicorn and httpx2 for the backend API
+
+- **Context.** Phase 2 builds the first working backend: an HTTP service with
+  Pydantic contracts, run headless, tested through a client.
+- **Decision.** The API is FastAPI 0.168.4, and the contracts are Pydantic v2
+  models. uvicorn 0.58.0 serves it. The backend stays unpackaged (ADR-0004
+  stands) and uvicorn finds it with
+  `uv run --directory backend uvicorn jarvis.main:app --app-dir src --host 127.0.0.1 --port 8000`.
+  `httpx2` 2.18.2 is the only HTTP client: the provider adapter uses it, and
+  Starlette's TestClient in tests resolves to it. Logging is one JSON object
+  per line with the standard library. The interactive API documentation page is
+  disabled; `/openapi.json` stays.
+- **Consequences.** Routes are validated by the contracts, and the test client
+  needs no mock server. A logging library and `pydantic-settings` are not
+  added. Changing the framework later would mean rewriting the routes, not the
+  contracts.
+- **How to reverse.** Re-implement the routes on another framework; the
+  contracts would mostly carry over.
+
+## ADR-0013: Configuration in validated TOML; secrets in .env
+
+- **Context.** The application needs process settings and engine definitions,
+  and providers need secrets that must never sit in code, Git or documents.
+- **Decision.** `backend/settings.toml` (service name, log level, CORS origins,
+  paths) and `backend/engines.toml` (the engine definitions) are committed and
+  validated when loaded; an invalid file stops the startup with an error that
+  names the fault. Secrets are read from `backend/.env` by a variable name that
+  the engine definition carries as data, through `python-dotenv`; the process
+  environment always wins over `.env`. `pydantic-settings` is not used, because
+  a secret's name is data here and cannot be a code field.
+- **Consequences.** Configuration files are reviewable and testable. Adding an
+  engine or renaming a secret needs no code change. `.env` is never committed,
+  and `backend/.env.example` carries placeholder names only.
+- **How to reverse.** Move the lookup back into code fields; the files would
+  stay.
+
+**Amended on 2026-12-24.** Secrets are now read by a small strict parser in
+`backend/src/jarvis/secrets.py`, and `python-dotenv` was removed from the
+dependencies. The parser reads `KEY=VALUE` lines: whitespace around a key and
+a value is trimmed, one matching layer of single or double quotes around a
+value is stripped, and a line that is not a binding stops the startup with an
+error that names the file and the line number, never the line itself. The
+"Decision" sentence that names `python-dotenv` is superseded by this note;
+the rest of the decision stands.
+
+## ADR-0014: The first engines, the first adapter, and the routing rule
+
+- **Context.** The first working conversation needs a real provider behind the
+  Engine Registry and the Jarvis Router, without hardwiring local-first or
+  cloud-first.
+- **Decision.** One OpenAI-compatible adapter (the only module that imports the
+  HTTP client) serves the first engines, both configured in
+  `backend/engines.toml`: `ollama-local` (the OpenAI-compatible API of the
+  local Ollama server at http://127.0.0.1:11434/v1, model
+  `llama3.2:3b-instruct-q4_0`, no secret) and `ollama-cloud`
+  (https://ollama.com/v1, model `gpt-oss:120b`, secret from
+  `OLLAMA_CLOUD_API_KEY`). Every call to the engine list probes availability
+  with a short timeout and reports one of: `available`, `unreachable`,
+  `unauthorized`, `credential_missing`, `model_missing`, `error`. In this
+  version the user's explicit selection is the only routing; the interface
+  reserves automatic routing, which arrives later. Requests to one engine run
+  one at a time. The server keeps no conversation; the client sends the full
+  history. LiteLLM stays a possible later adapter, and owns nothing.
+- **Consequences.** A user without a cloud key still has a working local
+  engine, and a user without the local server still works with the cloud key.
+  The adapter is one module; replacing it touches nothing else. Streaming has
+  no code yet, but the asynchronous shapes keep it open.
+- **How to reverse.** Add or swap adapters behind the same interface; nothing
+  outside `engines/` needs to change.
+
+## ADR-0015: Tauri 2 over a static, framework-free page
+
+- **Context.** The desktop application must launch on Windows, show live state
+  from the backend, and avoid credential and business logic in the frontend.
+- **Decision.** The desktop app is a Tauri 2 shell with the identifier
+  `dev.jarvis.desktop` over static HTML, CSS and JavaScript in `desktop/src`,
+  with no frontend framework and no build step. npm is used only as a
+  development tool inside `desktop/` for `@tauri-apps/cli`. The page calls the
+  backend at `http://127.0.0.1:8000` with `fetch`, and the backend's CORS
+  allows the built application's origin (`http://tauri.localhost` on Windows,
+  `tauri://localhost` elsewhere) and the development origin that the Tauri CLI
+  actually serves, which on this machine is `http://127.0.0.1:1430` (verified
+  in milestone M2; both host forms of that origin are listed for
+  portability). The page holds no provider credentials and no
+  business logic. The desktop application never starts, stops or supervises
+  the backend.
+- **Consequences.** No Node process is needed at run time, and the interface
+  can be tested as a plain page. A framework can be adopted later without
+  touching the backend. Keeping the page framework-free is a first-version
+  choice, recorded here so changing it later is a considered decision.
+- **How to reverse.** Generate a standard Tauri template with a frontend
+  framework; the backend contracts do not change.
+
 ## Decisions deliberately deferred
 
 - Versions and roles of FastAPI, Pydantic, uvicorn and the database layer.
-- Which engines to build first, the first provider adapters, and whether
-  LiteLLM is used as an adapter.
+- Whether LiteLLM joins as a second adapter, further providers, and the
+  automatic routing policies after the first two engines.
 - The vector store and document processing.
 - Speech-to-text and text-to-speech engines.
 - The structure of workers for background processing.

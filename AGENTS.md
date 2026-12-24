@@ -7,12 +7,12 @@ test-driven development workflow applies here in full.
 ## What this repository is
 
 Jarvis is a desktop-first AI assistant with an independent backend. Phase 1
-established the development infrastructure only: the repository, the
-workforce, the testing setup and the standards.
-
-No application feature exists yet. Do not start work on a later phase, a new
-feature, a major dependency or an architectural change unless the user asked
-for it and it is recorded in `docs/architecture/ARCHITECTURAL_DECISIONS.md`.
+established the development infrastructure (workforce, testing, standards).
+Phase 2 is building the first working application now: the backend
+(`backend/`) and the desktop window (`desktop/`), one tested milestone at a
+time, following the plan in `docs/plans/2026-12-24-phase2-first-application.md`.
+No phase beyond Phase 2 may be started, and no feature outside that plan may
+be added, without the user asking for it and the plan or an ADR recording it.
 
 ## Layout
 
@@ -22,6 +22,9 @@ for it and it is recorded in `docs/architecture/ARCHITECTURAL_DECISIONS.md`.
 | `backend/tests/unit/` | Unit tests |
 | `backend/tests/integration/` | Integration tests |
 | `backend/pyproject.toml` | Project metadata, dependencies, pytest settings |
+| `desktop/src/` | The desktop page (static HTML, CSS and JavaScript, no build step) |
+| `desktop/src-tauri/` | The Tauri 2 desktop shell (identifier `dev.jarvis.desktop`) |
+| `desktop/tests/` | Node tests for the desktop API client |
 | `docs/development/` | Workflow, testing, engineering and Git standards |
 | `docs/architecture/` | Architecture overview and decision record |
 | `.opencode/agents/` | Workforce agents |
@@ -41,6 +44,8 @@ Run every command from the repository root.
 | Run all tests | `uv run --directory backend python -m pytest` |
 | Run unit tests only | `uv run --directory backend python -m pytest tests/unit` |
 | Run integration tests only | `uv run --directory backend python -m pytest tests/integration` |
+| Desktop tests | `npm --prefix desktop test` |
+| Open the desktop window | `npm --prefix desktop run tauri dev` (with the backend running; see `README.md`) |
 
 - Use this test command exactly, and report it with its result. Do not use the
   global Python installation, and do not install packages outside the project
