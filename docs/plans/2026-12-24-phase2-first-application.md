@@ -327,15 +327,21 @@ the `desktop/` row.
 
 ## 7. Risks and environment requirements
 
+- **Log output is mixed.** uvicorn writes its own plain-text lines next to the
+  backend's JSON log lines, so a consumer that parses every line as JSON would
+  break. The documented start command will use uvicorn's `--no-access-log`
+  from milestone M6 so that request lines appear only as JSON.
 - **Toolchain.** The MSVC Build Tools need the "Desktop development with C++"
   workload (MSVC v14.x and a Windows 10 or 11 SDK); Rust must default to
   `stable-x86_64-pc-windows-msvc`. WebView2 is preinstalled on Windows 10 from
   1803. The first `npm run tauri dev` downloads many crates and takes minutes.
 - **CORS origins.** A built application has origin `http://tauri.localhost` on
-  Windows and `tauri://localhost` on macOS and Linux. `tauri dev` uses Tauri's
-  dev server, by default `http://localhost:1430`. All three go into
-  `settings.toml`. A wrong origin shows as "Failed to fetch"; M2 confirms it
-  early.
+  Windows and `tauri://localhost` on macOS and Linux. Tauri's development
+  server (CLI 2.13.1) binds `http://127.0.0.1:1430`; the older assumption of
+  `http://localhost:1430` did not match what the CLI actually serves, and the
+  wrong origin shows as "Failed to fetch". M2 confirmed this on this machine,
+  and `settings.toml` lists both host forms of the development origin plus the
+  built application's origin.
 - **Address.** The page calls `http://127.0.0.1:8000`, never `localhost`, which
   may resolve to IPv6 on Windows.
 - **Start and stop.** The user starts the backend by hand and stops it with

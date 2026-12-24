@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>Jarvis</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <h1 class="app-header__title">Jarvis</h1>
+      <p class="app-header__subtitle">Desktop assistant with an independent backend.</p>
+    </header>
+
+    <section class="connection" id="connection" data-state="connecting" aria-label="Backend connection">
+      <div class="connection__state">
+        <span class="connection__dot" aria-hidden="true"></span>
+        <span class="connection__text" id="connection-status" role="status">Connecting…</span>
+      </div>
+      <p class="connection__help" id="connection-help" hidden>
+        Start the backend from the repository folder with
+        <code>uv run --directory backend uvicorn jarvis.main:app --app-dir src --host 127.0.0.1 --port 8000</code>
+      </p>
+    </section>
+
+    <!-- The panels below are placeholders. Later milestones fill them. -->
+    <main class="workspace">
+      <section class="panel panel--engines" id="engine-selector" aria-labelledby="engine-selector-caption">
+        <h2 class="panel__caption" id="engine-selector-caption">Engine</h2>
+      </section>
+
+      <section class="panel panel--conversation" id="conversation" aria-labelledby="conversation-caption">
+        <h2 class="panel__caption" id="conversation-caption">Conversation</h2>
+      </section>
+
+      <section class="panel panel--composer" id="message-input" aria-labelledby="message-input-caption">
+        <h2 class="panel__caption" id="message-input-caption">Message</h2>
+      </section>
+    </main>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

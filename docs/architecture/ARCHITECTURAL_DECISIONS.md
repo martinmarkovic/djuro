@@ -307,9 +307,11 @@ not used, and the third number counts tasks rather than corrections.
   with no frontend framework and no build step. npm is used only as a
   development tool inside `desktop/` for `@tauri-apps/cli`. The page calls the
   backend at `http://127.0.0.1:8000` with `fetch`, and the backend's CORS
-  allows the Tauri origins (`http://tauri.localhost` on Windows,
-  `tauri://localhost` elsewhere) and Tauri's development server
-  (`http://localhost:1430`). The page holds no provider credentials and no
+  allows the built application's origin (`http://tauri.localhost` on Windows,
+  `tauri://localhost` elsewhere) and the development origin that the Tauri CLI
+  actually serves, which on this machine is `http://127.0.0.1:1430` (verified
+  in milestone M2; both host forms of that origin are listed for
+  portability). The page holds no provider credentials and no
   business logic. The desktop application never starts, stops or supervises
   the backend.
 - **Consequences.** No Node process is needed at run time, and the interface
