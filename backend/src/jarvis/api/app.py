@@ -4,6 +4,10 @@ The application is built from the settings file and from the engine
 definitions that it names; the API modules import the layers below them and
 nothing imports them. This is the only module that builds the concrete
 provider adapter.
+
+The endpoints come from :func:`jarvis.api.routes.create_router`. An error
+that a request ends in is turned here into the body that every error
+shares: ``{"error": {"code": ..., "message": ...}}``.
 """
 
 import contextlib
@@ -13,13 +17,18 @@ from collections.abc import AsyncIterator
 from pathlib import Path
 
 from fastapi import FastAPI
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from starlette.requests import Request
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from jarvis.api.routes import create_router
+from jarvis.chat import ChatService, EngineNotFoundError
 from jarvis.engines.definitions import EngineDefinition, load_engine_definitions
 from jarvis.engines.openai_compatible import OpenAICompatibleEngine
-from jarvis.engines.registry import EngineRegistry, WiredEngine
-from jarvis.engines.types import ChatEngine, EngineAvailability
+from jarvis.engines.registry import EngineRegistry
+from jarvis.engines.types import ChatEngine, EngineUnavailableError, ProviderError
 from jarvis.logging_setup import configure_logging
 from jarvis.settings import Settings, load_settings
 
@@ -108,9 +117,11 @@ def create_app(settings_path: Path, registry: EngineRegistry | None = None) -> F
     missing or invalid. Logging writes one JSON line per record at the
     configured ``log_level``, and the creation of the application is
     reported by one ``startup`` record. The interactive documentation pages
-    are off and the schema stays at ``/openapi.json``. When the application
-    stops, the adapters of its engines are closed, through ``aclose`` of the
-    registry when the registry has one.
+    are off and the schema stays at ``/openapi.json``. The endpoints are
+    those of :func:`jarvis.api.routes.create_router`; an error a request
+    ends in is answered with the body that every error shares. When the
+    application stops, the adapters of its engines are closed, through
+    ``aclose`` of the registry when the registry has one.
     """
     settings = load_settings(settings_path)
     configure_logging(_logging_level_from(settings.log_level))
@@ -139,27 +150,8 @@ def create_app(settings_path: Path, registry: EngineRegistry | None = None) -> F
         allow_headers=["*"],
     )
     app.add_middleware(RequestLoggingMiddleware)
-
-    @app.get("/api/v1/health")
-    async def health() -> dict[str, str]:
-        """Report that the process is serving, under the configured service name."""
-        return {"status": "ok", "service": settings.app_name}
-
-    @app.get("/api/v1/engines")
-    async def engines() -> dict[str, list[dict[str, object]]]:
-        """List the configured engines in file order, each with its probed
-        availability."""
-        probed = await registry.availability()
-        listed: list[dict[str, object]] = []
-        for engine_id in registry.ids():
-            engine = registry.get(engine_id)
-            if engine is None:
-                raise LookupError(
-                    f"The registry lists engine {engine_id!r} "
-                    f"but has no engine with that id"
-                )
-            listed.append(_engine_entry(engine, probed[engine_id]))
-        return {"engines": listed}
+    _add_error_handlers(app)
+    app.include_router(create_router(settings, registry, ChatService(registry)))
 
     _logger.info(
         "startup service=%s",
@@ -191,18 +183,90 @@ def _build_adapter(definition: EngineDefinition, api_key: str | None) -> ChatEng
     return OpenAICompatibleEngine(definition, api_key=api_key)
 
 
-def _engine_entry(
-    engine: WiredEngine, availability: EngineAvailability
-) -> dict[str, object]:
-    """Return one engine and its availability in the shape of the engine list."""
-    definition = engine.definition
-    return {
-        "id": definition.id,
-        "provider": definition.provider,
-        "model": definition.model,
-        "location": definition.location,
-        "availability": {
-            "state": availability.state,
-            "detail": availability.detail,
-        },
-    }
+def _add_error_handlers(app: FastAPI) -> None:
+    """Make ``app`` answer each error a request can end in with its status and
+    error code.
+
+    | Status | Code | Error |
+    | --- | --- | --- |
+    | 404 | ``engine_not_found`` | :class:`~jarvis.chat.EngineNotFoundError` |
+    | 422 | ``invalid_request`` | :class:`RequestValidationError` |
+    | 503 | ``engine_unavailable`` | :class:`EngineUnavailableError` |
+    | 502 | ``provider_error`` | :class:`ProviderError` |
+    | 500 | ``internal_error`` | any other exception |
+
+    An error that no handler names is answered by the 500 handler, because
+    it is registered for :class:`Exception` itself.
+    """
+    app.add_exception_handler(RequestValidationError, _invalid_request_handler)
+    app.add_exception_handler(EngineNotFoundError, _engine_not_found_handler)
+    app.add_exception_handler(EngineUnavailableError, _engine_unavailable_handler)
+    app.add_exception_handler(ProviderError, _provider_error_handler)
+    app.add_exception_handler(Exception, _internal_error_handler)
+
+
+def _error_response(status_code: int, code: str, message: str) -> JSONResponse:
+    """Return an error response whose body holds ``code`` and ``message``
+    under ``error``, the shape of every error of the API."""
+    content = {"error": {"code": code, "message": message}}
+    return JSONResponse(status_code=status_code, content=content)
+
+
+def _invalid_request_handler(
+    request: Request, error: RequestValidationError
+) -> JSONResponse:
+    """Answer a request whose body failed validation."""
+    return _error_response(422, "invalid_request", _invalid_request_message(error))
+
+
+def _engine_not_found_handler(
+    request: Request, error: EngineNotFoundError
+) -> JSONResponse:
+    """Answer a chat that names an engine that is not configured."""
+    return _error_response(404, "engine_not_found", str(error))
+
+
+def _engine_unavailable_handler(
+    request: Request, error: EngineUnavailableError
+) -> JSONResponse:
+    """Answer a chat to an engine that cannot be used now; the message says
+    why, as the availability probe reported it."""
+    return _error_response(503, "engine_unavailable", str(error))
+
+
+def _provider_error_handler(request: Request, error: ProviderError) -> JSONResponse:
+    """Answer a chat whose provider answered with an error or with no usable
+    text; the message is the adapter's."""
+    return _error_response(502, "provider_error", str(error))
+
+
+def _internal_error_handler(request: Request, error: Exception) -> JSONResponse:
+    """Answer an unexpected fault.
+
+    The body says only that a fault happened. The fault itself, with its
+    traceback, is written to the log by this handler. The record carries no
+    ``method`` and no ``path`` attribute: those identify a request record.
+    """
+    _logger.error(
+        "internal_error method=%s path=%s",
+        request.method,
+        request.url.path,
+        exc_info=error,
+        extra={"event": "internal_error"},
+    )
+    return _error_response(
+        500, "internal_error", "An unexpected error ended the request"
+    )
+
+
+def _invalid_request_message(error: RequestValidationError) -> str:
+    """Say what is wrong with a request body, naming each faulty field.
+
+    The message repeats nothing of the body's content: it names a field and
+    the rule it broke.
+    """
+    faults = []
+    for fault in error.errors():
+        where = ".".join(str(part) for part in fault["loc"])
+        faults.append(f"{where}: {fault['msg']}")
+    return "The request is invalid. " + "; ".join(faults)

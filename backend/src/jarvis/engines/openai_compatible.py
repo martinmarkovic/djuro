@@ -1,9 +1,10 @@
 """The adapter for a provider that serves the OpenAI-compatible REST API.
 
 This is the only module that imports the HTTP client. It probes availability
-with ``GET /models`` and sends no request at all when the engine needs a key
-that is not set. The key travels only in the ``Authorization`` header: it is
-written to no log record and to no availability detail.
+with ``GET /models`` and sends a conversation with ``POST /chat/completions``.
+It sends no request at all when the engine needs a key that is not set. The
+key travels only in the ``Authorization`` header: it is written to no log
+record, to no availability detail and to no error message.
 """
 
 from collections.abc import Mapping, Sequence
@@ -11,9 +12,15 @@ from collections.abc import Mapping, Sequence
 import httpx2
 
 from jarvis.engines.definitions import EngineDefinition
-from jarvis.engines.types import EngineAvailability
+from jarvis.engines.types import (
+    ChatResult,
+    EngineAvailability,
+    EngineUnavailableError,
+    ProviderError,
+)
 
 _MODELS_PATH = "/models"
+_CHAT_COMPLETIONS_PATH = "/chat/completions"
 _REJECTED_STATUSES = (401, 403)
 _OK_STATUS = 200
 
@@ -54,14 +61,15 @@ class OpenAICompatibleEngine:
         answer is then ``credential_missing``. Otherwise the provider's model
         list is requested, and the answer or the failure is mapped to a state.
         """
-        secret_name = self._definition.secret_name
-        if secret_name is not None and not self._api_key:
+        secret_name = self._missing_secret_name()
+        if secret_name is not None:
             return EngineAvailability(
                 state="credential_missing", detail=f"{secret_name} is not set"
             )
-        headers = {"Authorization": f"Bearer {self._api_key}"} if self._api_key else {}
         try:
-            response = await self._http.get(_MODELS_PATH, headers=headers)
+            response = await self._http.get(
+                _MODELS_PATH, headers=self._authorization_headers()
+            )
         except (httpx2.NetworkError, httpx2.TimeoutException) as error:
             return EngineAvailability(
                 state="unreachable",
@@ -69,11 +77,54 @@ class OpenAICompatibleEngine:
             )
         return _availability_from_response(response, self._definition.model)
 
-    async def chat(self, messages: Sequence[Mapping[str, str]]) -> str:
-        """Send the conversation to the model and return its answer."""
-        # TODO(milestone M4): send the conversation to the provider and return
-        # the answer's text. Nothing calls this until the chat service exists.
-        raise NotImplementedError("chat arrives in milestone M4")
+    async def chat(self, messages: Sequence[Mapping[str, str]]) -> ChatResult:
+        """Send the conversation to the model and return its answer.
+
+        The answer is a :class:`~jarvis.engines.types.ChatResult` whose
+        ``text`` is what the model wrote. No request is made when the engine
+        names a key that is not set.
+        :class:`~jarvis.engines.types.EngineUnavailableError` is raised then,
+        and also when the provider rejects the request's credentials or
+        cannot be reached. A provider that answers with another status than
+        200, or with an answer that holds no usable text, raises
+        :class:`~jarvis.engines.types.ProviderError`.
+        """
+        secret_name = self._missing_secret_name()
+        if secret_name is not None:
+            raise EngineUnavailableError(f"{secret_name} is not set")
+        payload = {
+            "model": self._definition.model,
+            "messages": [_provider_message(message) for message in messages],
+        }
+        try:
+            response = await self._http.post(
+                _CHAT_COMPLETIONS_PATH,
+                json=payload,
+                headers=self._authorization_headers(),
+            )
+        except (httpx2.NetworkError, httpx2.TimeoutException) as error:
+            raise EngineUnavailableError(
+                f"{self._definition.base_url} is unreachable: {error}"
+            ) from error
+        return ChatResult(text=_text_from_response(response))
+
+    def _missing_secret_name(self) -> str | None:
+        """Return the name of the key the engine needs and does not have, or
+        ``None`` when it needs no key or has the one it names."""
+        secret_name = self._definition.secret_name
+        if secret_name is not None and not self._api_key:
+            return secret_name
+        return None
+
+    def _authorization_headers(self) -> dict[str, str]:
+        """Return the headers a request to the provider carries.
+
+        The ``Authorization`` header is present only when the engine has a
+        key.
+        """
+        if not self._api_key:
+            return {}
+        return {"Authorization": f"Bearer {self._api_key}"}
 
     async def aclose(self) -> None:
         """Close the HTTP client the adapter created for itself.
@@ -113,6 +164,64 @@ def _availability_from_response(
             detail=f"Model {model!r} is not offered by the provider",
         )
     return EngineAvailability(state="available")
+
+
+def _provider_message(message: Mapping[str, str]) -> dict[str, str]:
+    """Return one message in the form the provider's API accepts.
+
+    Only ``role`` and ``content`` are sent. Any other key of the message
+    stays in the backend.
+    """
+    return {"role": message["role"], "content": message["content"]}
+
+
+def _text_from_response(response: httpx2.Response) -> str:
+    """Return the text in the provider's answer to a chat request.
+
+    Raise :class:`EngineUnavailableError` when the provider rejected the
+    request's credentials. Raise :class:`ProviderError` when it answered
+    with another status than 200, with something other than JSON, or with an
+    answer that holds no usable text.
+    """
+    status = response.status_code
+    if status in _REJECTED_STATUSES:
+        raise EngineUnavailableError(
+            f"The provider rejected the chat request with HTTP {status}"
+        )
+    if status != _OK_STATUS:
+        raise ProviderError(f"The provider answered the chat request with HTTP {status}")
+    try:
+        body = response.json()
+    except ValueError as error:
+        raise ProviderError("The provider's answer is not valid JSON") from error
+    text = _text_in(body)
+    if text is None:
+        raise ProviderError("The provider's answer holds no usable text")
+    return text
+
+
+def _text_in(body: object) -> str | None:
+    """Return the text of the first choice in a chat completion ``body``, or
+    ``None`` when the body has another form or holds no usable text.
+
+    The text is ``choices[0].message.content``. It is usable when it is a
+    string with at least one non-whitespace character.
+    """
+    if not isinstance(body, dict):
+        return None
+    choices = body.get("choices")
+    if not isinstance(choices, list) or not choices:
+        return None
+    first = choices[0]
+    if not isinstance(first, dict):
+        return None
+    message = first.get("message")
+    if not isinstance(message, dict):
+        return None
+    content = message.get("content")
+    if not isinstance(content, str) or not content.strip():
+        return None
+    return content
 
 
 def _model_ids_in(response: httpx2.Response) -> list[str] | None:
