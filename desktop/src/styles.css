@@ -13,6 +13,8 @@
   --color-ok: #3dd68c;
   --color-warn: #f0b429;
   --color-error: #ff6b6b;
+  --color-accent: #3f74e0;
+  --color-accent-soft: #1c2a4b;
   --font-ui: system-ui, "Segoe UI", sans-serif;
   --font-code: ui-monospace, "Cascadia Code", Consolas, monospace;
 }
@@ -112,13 +114,15 @@ body {
   overflow-wrap: anywhere;
 }
 
-/* Workspace: the engine list on the left, the conversation above the input */
+/* Workspace: the engine list on the left, the conversation above the input.
+   The engine column is wide enough for the full name of an engine in the
+   selector. */
 
 .workspace {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: 260px minmax(0, 1fr);
+  grid-template-columns: 340px minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr) auto;
   gap: 16px;
 }
@@ -210,4 +214,108 @@ body {
   margin: 8px 0 0;
   color: var(--color-error);
   font-size: 13px;
+}
+
+/* Conversation: one turn per message, the oldest at the top. A message of the
+   user and an answer differ in their place and their colour. */
+
+.turn-list {
+  margin: 12px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  list-style: none;
+}
+
+.turn {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  max-width: 85%;
+  padding: 8px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-bg);
+  overflow-wrap: anywhere;
+}
+
+.turn--user {
+  align-self: flex-end;
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+}
+
+.turn--assistant {
+  align-self: flex-start;
+}
+
+.turn__role {
+  color: var(--color-text-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.turn__content {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.turn__engine {
+  margin: 2px 0 0;
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+
+.conversation__status,
+.conversation__error {
+  margin: 10px 0 0;
+  font-size: 13px;
+}
+
+.conversation__status {
+  color: var(--color-text-muted);
+}
+
+.conversation__error {
+  color: var(--color-error);
+}
+
+/* Composer: the input of the message and the Send button */
+
+.composer {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.composer__input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+  resize: none;
+}
+
+.composer__send {
+  flex: none;
+  padding: 8px 20px;
+  border: 1px solid var(--color-accent);
+  border-radius: 6px;
+  background: var(--color-accent);
+  color: #ffffff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.composer__input:disabled,
+.composer__send:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }

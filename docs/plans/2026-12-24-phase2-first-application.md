@@ -364,7 +364,9 @@ the `desktop/` row.
 - **Limits of this version.** Conversations and the engine selection are not
   saved between launches (except per window). The page's rendering has no
   automated tests. Memory checks for local models are not built; requests are
-  only queued.
+  only queued. The page re-checks the connection every 5 seconds, and the
+  conversation stays in memory only. Enter sends a message, and Shift+Enter
+  adds a newline.
 
 ## 8. New ADRs
 

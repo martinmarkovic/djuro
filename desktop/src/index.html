@@ -24,9 +24,9 @@
       </p>
     </section>
 
-    <!-- The engine panel is filled by app.js: the selector above the list of
-         the engines. The conversation and message panels below it are
-         placeholders. Later milestones fill them. -->
+    <!-- The engine panel, the conversation and the composer are filled by
+         app.js: the selector above the list of the engines, one item per
+         turn of the conversation, and the input with the Send button. -->
     <main class="workspace">
       <section class="panel panel--engines" id="engine-panel" aria-labelledby="engine-selector-caption">
         <h2 class="panel__caption" id="engine-selector-caption">Engine</h2>
@@ -37,10 +37,17 @@
 
       <section class="panel panel--conversation" id="conversation" aria-labelledby="conversation-caption">
         <h2 class="panel__caption" id="conversation-caption">Conversation</h2>
+        <ol class="turn-list" id="turn-list"></ol>
+        <p class="conversation__status" id="conversation-status" role="status" hidden></p>
+        <p class="conversation__error" id="conversation-error" role="alert" hidden></p>
       </section>
 
-      <section class="panel panel--composer" id="message-input" aria-labelledby="message-input-caption">
+      <section class="panel panel--composer" aria-labelledby="message-input-caption">
         <h2 class="panel__caption" id="message-input-caption">Message</h2>
+        <div class="composer">
+          <textarea class="composer__input" id="message-input" rows="3" aria-labelledby="message-input-caption" placeholder="Write a message"></textarea>
+          <button class="composer__send" id="send-button" type="button" disabled>Send</button>
+        </div>
       </section>
     </main>
 

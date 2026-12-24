@@ -1,11 +1,14 @@
 /**
  * Page logic of the Jarvis desktop shell.
  *
- * The page reports whether the backend can be reached and, when it can,
+ * The page reports whether the backend can be reached: it asks when the page
+ * starts and again every five seconds. While the backend answers, the page
  * lists the engines it offers with their availability. The engine a request
- * must be sent to is kept in `state.selectedEngineId`; the conversation that
- * uses it is added by a later milestone. No credential or other secret is
- * ever read here.
+ * is sent to is kept in `state.selectedEngineId`. The conversation with that
+ * engine is kept in `state.turns`: each message the user sends and each
+ * answer that comes back is one turn, every request carries all of the
+ * turns, and each answer names the engine that gave it. No credential or
+ * other secret is ever read here.
  */
 
 import { createApiClient } from './api.js';
@@ -13,7 +16,11 @@ import { createApiClient } from './api.js';
 const CONNECTED_TEXT = 'Connected';
 const NOT_CONNECTED_TEXT = 'Not connected';
 const NO_ENGINE_TEXT = 'No engine available';
+const THINKING_TEXT = 'Assistant is thinking…';
+const CONNECTION_RECHECK_MS = 5000;
 const ENGINE_SELECTOR_ID = 'engine-selector';
+const USER_ROLE = 'user';
+const ASSISTANT_ROLE = 'assistant';
 
 /**
  * One engine, as the engine list of the backend describes it.
@@ -28,6 +35,34 @@ const ENGINE_SELECTOR_ID = 'engine-selector';
  */
 
 /**
+ * The engine that gave an answer, as a chat response names it.
+ *
+ * @typedef {object} EngineUsed
+ * @property {string} id
+ * @property {string} provider
+ * @property {string} model
+ * @property {string} location
+ */
+
+/**
+ * One turn of the conversation: a message the user sent, or the answer that
+ * came back.
+ *
+ * @typedef {object} Turn
+ * @property {'user' | 'assistant'} role
+ * @property {string} content
+ */
+
+/**
+ * The answer of a chat response, once its shape has been checked.
+ *
+ * @typedef {object} Answer
+ * @property {string} content - The text the engine answered.
+ * @property {EngineUsed} engine - The engine that answered, as the backend
+ *   names it and never something read out of the text.
+ */
+
+/**
  * The parts of the engine panel, which the page fills.
  *
  * @typedef {object} EnginePanel
@@ -37,17 +72,44 @@ const ENGINE_SELECTOR_ID = 'engine-selector';
  */
 
 /**
+ * The parts of the conversation panel, which the page fills.
+ *
+ * @typedef {object} ConversationView
+ * @property {HTMLElement} panel - The panel, which scrolls to its end.
+ * @property {HTMLOListElement} list - One item per turn, the oldest first.
+ * @property {HTMLElement} status - The line that says an answer is awaited.
+ * @property {HTMLElement} error - The message of a failed request.
+ */
+
+/**
+ * The parts of the composer, which sends the messages.
+ *
+ * @typedef {object} Composer
+ * @property {HTMLTextAreaElement} input - Where the user writes a message.
+ * @property {HTMLButtonElement} sendButton - Sends the message in the input.
+ */
+
+/**
  * What the page remembers between events.
  *
  * @typedef {object} PageState
+ * @property {boolean} isConnected - Whether the backend answered the last
+ *   health call of the page.
  * @property {string | null} selectedEngineId - The engine a request is sent
- *   to. The list of engines sets it to the first available engine, or to
- *   `null` when there is none, and the selector sets it to the user's choice.
+ *   to. Each list of engines keeps the engine that is selected when the list
+ *   still has it as available, and otherwise sets the first available engine,
+ *   or `null` when there is none. The selector sets it to the user's choice.
+ * @property {boolean} isWaitingForAnswer - Whether a message was sent and its
+ *   answer has not come back.
+ * @property {Turn[]} turns - The conversation the window shows, the oldest first.
  */
 
 /** @type {PageState} */
 const state = {
+  isConnected: false,
   selectedEngineId: null,
+  isWaitingForAnswer: false,
+  turns: [],
 };
 
 /**
@@ -129,7 +191,8 @@ function isEngineAvailable(engine) {
 /**
  * Name an engine the way the page shows it.
  *
- * @param {Engine} engine - An engine of the list.
+ * @param {{ provider: string, model: string, location: string }} engine - An
+ *   engine of the list, or the engine that gave an answer.
  * @returns {string} For example `ollama / llama3.2:3b-instruct-q4_0 (local)`.
  */
 function describeEngine(engine) {
@@ -232,11 +295,31 @@ function buildEngineItem(engine) {
 }
 
 /**
+ * Pick the engine a request is sent to out of a list of engines.
+ *
+ * The engine that is selected stays selected when the list still has it and
+ * it is still `available`. Otherwise the first available engine is picked, or
+ * no engine when the list has none that is available.
+ *
+ * @param {Engine[]} engines - The engines, in the order of the backend's answer.
+ * @returns {string | null} The id of the engine to select.
+ */
+function selectEngine(engines) {
+  const selected = engines.find((engine) => engine.id === state.selectedEngineId);
+  if (selected !== undefined && isEngineAvailable(selected)) {
+    return state.selectedEngineId;
+  }
+  const firstAvailable = engines.find(isEngineAvailable) ?? null;
+  return firstAvailable === null ? null : firstAvailable.id;
+}
+
+/**
  * Ask the backend for its engines and show them in the engine panel.
  *
  * The engines are shown only when the whole answer could be read; a failed
  * call, or an answer of another shape, shows its message in the panel
- * instead. The first available engine becomes the selected one.
+ * instead. Each call replaces the engines shown before and hides the message
+ * of an earlier failed call.
  *
  * @param {ReturnType<typeof createApiClient>} client - The backend API client.
  * @param {EnginePanel} enginePanel - The engine panel.
@@ -244,11 +327,11 @@ function buildEngineItem(engine) {
 async function loadEngines(client, enginePanel) {
   try {
     const engines = enginesFromResponse(await client.getEngines());
-    const firstAvailable = engines.find(isEngineAvailable) ?? null;
-    state.selectedEngineId = firstAvailable === null ? null : firstAvailable.id;
+    state.selectedEngineId = selectEngine(engines);
 
-    enginePanel.selectorHost.append(buildEngineSelector(engines));
+    enginePanel.selectorHost.replaceChildren(buildEngineSelector(engines));
     enginePanel.list.replaceChildren(...engines.map(buildEngineItem));
+    enginePanel.error.hidden = true;
   } catch (error) {
     console.error('Loading the engines failed.', error);
     enginePanel.error.textContent = error instanceof Error ? error.message : String(error);
@@ -257,10 +340,227 @@ async function loadEngines(client, enginePanel) {
 }
 
 /**
+ * Bring the page in line with the answer of a health check.
+ *
+ * The engines are loaded whenever the backend answers and did not answer
+ * before: when the page starts, and when a connection that was lost is back.
+ * The conversation is left as it is in every case, and the Send button
+ * follows the connection.
+ *
+ * @param {boolean} isConnected - Whether the backend answered the health call.
+ * @param {ReturnType<typeof createApiClient>} client - The backend API client.
+ * @param {EnginePanel} enginePanel - The engine panel.
+ * @param {Composer} composer - The composer.
+ */
+async function applyConnectionAnswer(isConnected, client, enginePanel, composer) {
+  const isNewlyConnected = isConnected && !state.isConnected;
+  state.isConnected = isConnected;
+  if (isNewlyConnected) {
+    await loadEngines(client, enginePanel);
+  }
+  refreshComposer(composer);
+}
+
+/**
+ * Keep asking whether the backend is serving, every five seconds.
+ *
+ * A check starts only once the one before it has ended, so one check is
+ * pending at most, also when a check is slow. The status area alone reports
+ * the answer: a backend that stopped turns the page to "Not connected" and
+ * disables Send, and one that answers again loads the engines and lets Send
+ * be used. The engines are not asked for while the backend is down.
+ *
+ * @param {ReturnType<typeof createApiClient>} client - The backend API client.
+ * @param {Parameters<typeof showConnectionState>[0]} statusArea - The status area.
+ * @param {EnginePanel} enginePanel - The engine panel.
+ * @param {Composer} composer - The composer.
+ */
+function watchConnection(client, statusArea, enginePanel, composer) {
+  const recheck = async () => {
+    const isConnected = await checkConnection(client, statusArea);
+    await applyConnectionAnswer(isConnected, client, enginePanel, composer);
+    setTimeout(recheck, CONNECTION_RECHECK_MS);
+  };
+  setTimeout(recheck, CONNECTION_RECHECK_MS);
+}
+
+/**
+ * Say whether the page can send a message now: the backend must have answered
+ * its last health check, an engine must be selected, and no answer may be
+ * awaited.
+ *
+ * @returns {boolean} Whether a message can be sent.
+ */
+function canSend() {
+  return state.isConnected && state.selectedEngineId !== null && !state.isWaitingForAnswer;
+}
+
+/**
+ * Bring the input and the Send button in line with the state of the page.
+ *
+ * The input is disabled only while an answer is awaited. The Send button is
+ * disabled whenever no message can be sent.
+ *
+ * @param {Composer} composer - The composer.
+ */
+function refreshComposer(composer) {
+  composer.input.disabled = state.isWaitingForAnswer;
+  composer.sendButton.disabled = !canSend();
+}
+
+/**
+ * Enter or leave the state in which an answer is awaited. The line that says
+ * so, the input and the Send button follow.
+ *
+ * @param {Composer} composer - The composer.
+ * @param {ConversationView} conversation - The conversation panel.
+ * @param {boolean} isWaiting - Whether an answer is awaited.
+ */
+function setWaiting(composer, conversation, isWaiting) {
+  state.isWaitingForAnswer = isWaiting;
+  refreshComposer(composer);
+  conversation.status.textContent = THINKING_TEXT;
+  conversation.status.hidden = !isWaiting;
+}
+
+/**
+ * Scroll the conversation to its end, where the newest turn is.
+ *
+ * @param {ConversationView} conversation - The conversation panel.
+ */
+function scrollToLatestTurn(conversation) {
+  conversation.panel.scrollTop = conversation.panel.scrollHeight;
+}
+
+/**
+ * Build the item of one turn for the conversation.
+ *
+ * The item shows who is speaking and the text of the turn. The item of an
+ * answer ends with the line that names the engine that gave it.
+ *
+ * @param {Turn} turn - The turn to show.
+ * @param {EngineUsed | null} engine - The engine that gave the answer, or
+ *   `null` for a message of the user.
+ * @returns {HTMLLIElement} The item.
+ */
+function buildTurnItem(turn, engine) {
+  const item = document.createElement('li');
+  item.className = `turn turn--${turn.role}`;
+  item.dataset.role = turn.role;
+  item.append(
+    createTextElement('span', 'turn__role', turn.role === USER_ROLE ? 'You' : 'Assistant'),
+    createTextElement('p', 'turn__content', turn.content),
+  );
+  if (engine !== null) {
+    item.append(createTextElement('p', 'turn__engine', `Answered by ${describeEngine(engine)}`));
+  }
+  return item;
+}
+
+/**
+ * Read the answer and the engine that gave it out of the body of a chat
+ * response.
+ *
+ * The contract is `{"message": {"role": "assistant", "content": "..."},
+ * "engine": {...}}`. A body of another shape, an answer without text and an
+ * answer that names no engine are failed responses, not answers.
+ *
+ * @param {unknown} body - The parsed body of the response.
+ * @returns {Answer} The answer and the engine that gave it.
+ * @throws {Error} When the body holds no answer that names its engine.
+ */
+function answerFromResponse(body) {
+  const isBody = typeof body === 'object' && body !== null;
+  const message = isBody ? body.message : null;
+  const engine = isBody ? body.engine : null;
+  const hasAnswer =
+    typeof message === 'object' &&
+    message !== null &&
+    message.role === ASSISTANT_ROLE &&
+    typeof message.content === 'string' &&
+    message.content.trim() !== '';
+  const hasEngine =
+    typeof engine === 'object' &&
+    engine !== null &&
+    typeof engine.provider === 'string' &&
+    typeof engine.model === 'string' &&
+    typeof engine.location === 'string';
+  if (!hasAnswer || !hasEngine) {
+    throw new Error('The backend sent no answer that names its engine.');
+  }
+  return { content: message.content, engine };
+}
+
+/**
+ * Send the message in the input to the selected engine and show its answer.
+ *
+ * The message becomes a turn of the conversation and stays there when the
+ * request fails. Every request carries the whole conversation, so a later
+ * message carries the earlier turns. A failed request shows its message in
+ * the conversation, and no answer is invented for it. A message of nothing
+ * but spaces is not sent.
+ *
+ * @param {ReturnType<typeof createApiClient>} client - The backend API client.
+ * @param {ConversationView} conversation - The conversation panel.
+ * @param {Composer} composer - The composer.
+ */
+async function sendMessage(client, conversation, composer) {
+  const engineId = state.selectedEngineId;
+  const text = composer.input.value.trim();
+  if (text === '' || !canSend()) {
+    return;
+  }
+
+  composer.input.value = '';
+  const question = { role: USER_ROLE, content: text };
+  state.turns.push(question);
+  conversation.list.append(buildTurnItem(question, null));
+  conversation.error.hidden = true;
+  setWaiting(composer, conversation, true);
+  scrollToLatestTurn(conversation);
+
+  try {
+    // The request carries the conversation as it is when the message leaves.
+    const response = await client.sendChat(engineId, [...state.turns]);
+    const answer = answerFromResponse(response);
+    const turn = { role: ASSISTANT_ROLE, content: answer.content };
+    state.turns.push(turn);
+    conversation.list.append(buildTurnItem(turn, answer.engine));
+  } catch (error) {
+    console.error('The chat request failed.', error);
+    conversation.error.textContent = error instanceof Error ? error.message : String(error);
+    conversation.error.hidden = false;
+  } finally {
+    setWaiting(composer, conversation, false);
+    scrollToLatestTurn(conversation);
+  }
+}
+
+/**
+ * Send the message in the input from the keyboard: Enter sends it, and
+ * Shift+Enter adds a new line to the input. An Enter that confirms the text of
+ * an input method is left to the input.
+ *
+ * @param {KeyboardEvent} event - The key event of the input.
+ * @param {ReturnType<typeof createApiClient>} client - The backend API client.
+ * @param {ConversationView} conversation - The conversation panel.
+ * @param {Composer} composer - The composer.
+ */
+function sendOnEnter(event, client, conversation, composer) {
+  if (event.key !== 'Enter' || event.shiftKey || event.isComposing) {
+    return;
+  }
+  event.preventDefault();
+  sendMessage(client, conversation, composer);
+}
+
+/**
  * Set up the page once its content is loaded.
  *
  * The engines are asked for only when the backend answered the health call.
- * When it did not, the status area alone shows the failure.
+ * When it did not, the status area alone shows the failure and no message
+ * can be sent. The page keeps asking, so it shows a backend that starts again
+ * and loads the engines then.
  */
 async function start() {
   const statusArea = {
@@ -273,12 +573,31 @@ async function start() {
     list: requireElement('engine-list'),
     error: requireElement('engine-error'),
   };
+  const conversation = {
+    panel: requireElement('conversation'),
+    list: requireElement('turn-list'),
+    status: requireElement('conversation-status'),
+    error: requireElement('conversation-error'),
+  };
+  const composer = {
+    input: requireElement('message-input'),
+    sendButton: requireElement('send-button'),
+  };
   const client = createApiClient(window.fetch.bind(window));
 
+  composer.sendButton.addEventListener('click', () => {
+    sendMessage(client, conversation, composer);
+  });
+  composer.input.addEventListener('keydown', (event) => {
+    sendOnEnter(event, client, conversation, composer);
+  });
+  // The selector of the engines sets `state.selectedEngineId`. A change of it
+  // reaches the host it sits in, so the Send button is brought in line here.
+  enginePanel.selectorHost.addEventListener('change', () => refreshComposer(composer));
+
   const isConnected = await checkConnection(client, statusArea);
-  if (isConnected) {
-    await loadEngines(client, enginePanel);
-  }
+  await applyConnectionAnswer(isConnected, client, enginePanel, composer);
+  watchConnection(client, statusArea, enginePanel, composer);
 }
 
 if (document.readyState === 'loading') {
