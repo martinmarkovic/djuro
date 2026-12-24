@@ -155,3 +155,59 @@ body {
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
+
+/* Engine panel: the selector above the list of the engines */
+
+.engine-selector {
+  width: 100%;
+  margin-top: 8px;
+  padding: 6px 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+}
+
+.engine-list {
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+  list-style: none;
+}
+
+.engine-list__item {
+  display: grid;
+  gap: 2px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.engine-list__id {
+  font-weight: 600;
+}
+
+.engine-list__state {
+  color: var(--color-ok);
+}
+
+.engine-list__detail {
+  font-size: 12px;
+}
+
+/* An engine that is not available is dimmed, and its state stays readable */
+
+.engine-list__item:not([data-state='available']) {
+  color: var(--color-text-muted);
+}
+
+.engine-list__item:not([data-state='available']) .engine-list__state {
+  color: var(--color-warn);
+}
+
+.engine-panel__error {
+  margin: 8px 0 0;
+  color: var(--color-error);
+  font-size: 13px;
+}
