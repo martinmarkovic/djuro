@@ -131,17 +131,19 @@ development workforce only) and what it must not govern (Jarvis's own engines).
 
 - **Context.** The project runs in phases, and the user wants each published
   state of `main` to carry a number, and to agree before anything is pushed.
-- **Decision.** The phase gives the first number and each published, working
-  state inside it gives the second: a publish during Phase 1 is `v1.0`, `v1.1`
-  and so on, and from Phase 2 on the numbers start at `v2.0`. A third number
-  is reserved for a correction. Phase 1 as it exists was preparation of the
-  workshop only, so nothing has been published and no version number exists
-  yet; while nothing is published, `backend/pyproject.toml` carries `0.1.0`,
-  which marks work in development rather than a version. Each published
-  version is a Git tag on `main`, and `pyproject.toml` then carries that
-  number. Pushing is set to `ask` in the project configuration, so no agent
-  pushes without a decision from the user. The `/release` command bundles
-  checking, tagging and pushing behind the user's confirmation.
+- **Decision (historical, superseded by ADR-0011).** At the time of this
+  record, the phase gave the first number and each published, working state
+  inside it gave the second: a publish during Phase 1 was `v1.0`, `v1.1` and
+  so on, and from Phase 2 on the numbers would have started at `v2.0`. A
+  third number was reserved for a correction. The project began at
+  `backend/pyproject.toml` version `0.1.0`, which marked work in development
+  rather than a version. Each published version was a Git tag on `main`, and
+  `pyproject.toml` then carried that number. Pushing is set to `ask` in the
+  project configuration, so no agent pushes without a decision from the
+  user. The `/release` command bundles checking, tagging and pushing behind
+  the user's confirmation. The current scheme is in ADR-0011: versions are
+  branch names, tags are not used, and branches start at `v0.0.0` while
+  Jarvis is still being built.
 - **Consequences.** Nothing is published by accident and the preparation stays
   unnumbered until real work is published. Any published state can be found
   again by its number, in Git and on GitHub. Unpublished work stays on this
@@ -151,7 +153,9 @@ development workforce only) and what it must not govern (Jarvis's own engines).
   return `version` in `backend/pyproject.toml` to `0.0.0`.
 
 **Amended by ADR-0011**: versions are carried by branch names, Git tags are
-not used, and the third number counts tasks rather than corrections.
+not used, and the last number counts tasks rather than corrections. The
+phase-based examples above are historical; the branches now start at
+`v0.0.0` while Jarvis is still being built.
 
 ## ADR-0009: Local and cloud AI are equal choices for Jarvis (amends ADR-0007)
 
@@ -216,16 +220,22 @@ not used, and the third number counts tasks rather than corrections.
 - **Context.** The user could not find the version on GitHub's front page,
   because Git tags sit apart from what a repository page shows, and asked that
   versions be carried by branch names instead, one branch per task.
-- **Decision.** Every task gets its own version branch: the phase gives the
-  first number, a branch is named `v<phase>.<step>.<task>`, and the third
-  number counts the tasks, giving `v1.0.1`, `v1.0.2` and so on. The second
-  number moves up only when the user calls a step complete, for example to
-  `v1.1.1`, and Phase 2 starts at `v2.0.1`. Publishing a version means:
-  re-run the checks, set `backend/pyproject.toml` to that number, merge the
-  version branch into `main` with a merge commit that names it, and push
-  `main` together with the version branch, so GitHub's Branches page lists
-  it. No Git tags are created; the earlier `v1.0` tag was replaced by a
-  branch with the same name pointing at the same published save point.
+- **Decision.** Every task gets its own version branch. Versions start at
+  `v0.0.0` while Jarvis is still being built, and the first number is not
+  tied to the development phase: a branch is named
+  `v<major>.<step>.<task>`, giving `v0.0.0`, `v0.0.1`, `v0.0.2` and so on.
+  The last number counts the tasks, the middle number moves up only when the
+  user calls a step complete (for example `v0.1.1`), and the first number
+  changes only when the user calls for a new major version. Publishing a
+  version means: re-run the checks, set `backend/pyproject.toml` to that
+  number, merge the version branch into `main` with a merge commit that
+  names it, and push `main` together with the version branch, so GitHub's
+  Branches page lists it. No Git tags are created or kept; the early `v1.0`
+  tag was replaced by a branch, now named `v0.0.0`, pointing at the same
+  published save point.
+- **Renamed 2026-12-27.** The branches `v1.0`, `v1.0.1` and `v1.0.2` were
+  renamed to `v0.0.0`, `v0.0.1` and `v0.0.2` because Jarvis is not yet a
+  finished product, and `backend/pyproject.toml` was set to `0.0.2`.
 - **Consequences.** Versions are visible on GitHub's Branches page and stay
   listed after they are merged. Branch names carry no topic, so the save
   points' messages describe the work. A number is handed out when a branch is

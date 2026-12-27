@@ -1,4 +1,4 @@
-# Plan: Phase 2 — the first runnable Jarvis (branch `v1.0.2`)
+# Plan: Phase 2 — the first runnable Jarvis (branch `v0.0.2`)
 
 Plan produced by the Planner and accepted by the Orchestrator on 2026-12-24.
 Status: implementation in progress. Orchestrator answers to the planner's
